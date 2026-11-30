@@ -319,8 +319,10 @@ ISTARI_DIGITAL_API_URL: {{ include "istari-platform.apiGatewayUrl" . | quote }}
 {{- with trim .Values.common.registryFqdn }}
 ISTARI_DIGITAL_REGISTRY_SERVICE_URL: {{ printf "https://%s" . | quote }}
 {{- else }}
+{{- if .Values.fileservice.enabled }}
 {{- /* Older Secure Connection and MCP images reach the registry only through this variable. */}}
 ISTARI_DIGITAL_REGISTRY_SERVICE_URL: {{ printf "http://%s" (include "fileservice.fullname" .) | quote }}
+{{- end }}
 {{- end }}
 {{- with trim .Values.common.identityFqdn }}
 ISTARI_DIGITAL_IDENTITY_SERVICE_URL: {{ printf "https://%s" . | quote }}
