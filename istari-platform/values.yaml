@@ -502,7 +502,7 @@ secureConnection:
   # -- Secret name. The secret should contain the environment variables required by the service.
   secretName: "istari-secure-connection"
   platformClient:
-    # -- Authenticate as the Identity Service platform client `secure_connection` instead of an agent. Needs `provisioner.enabled` with `provisioner.tag` 0.7.0 or later, or `provisioner.external`; rendering fails otherwise. The service image must read `ISTARI_DIGITAL_IDENTITY_ROUTER_TOKEN_PATH`. When on, the provisioner generates the credential, the service mounts it, and the chart sets the token path to `/api/v2/oauth2/token`. `extraEnvConfigMaps`, `secretName`, `extraEnvSecrets`, and `env` still override both. See [Secure Connection Service](#secure-connection-service).
+    # -- Sign in to the Identity Service as its platform client `secure_connection` instead of as a registered agent. Needs `provisioner.enabled` or `provisioner.external`. See [Secure Connection Service](#secure-connection-service) for how to switch, and back.
     enabled: false
   # -- Extra ConfigMaps whose entries become environment variables (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
@@ -900,7 +900,7 @@ provisioner:
   registry: "istaridigital.jfrog.io/customer-docker"
   # -- Image name.
   image: "provisioner"
-  # -- Image tag. `secureConnection.platformClient.enabled` needs 0.7.0 or later.
+  # -- Image tag.
   tag: "0.7.0"
   # -- Image pull policy.
   imagePullPolicy: IfNotPresent

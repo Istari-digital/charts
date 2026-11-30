@@ -131,17 +131,24 @@ Expect a few minutes of errors while the services restart, after which every sig
 
 ### Secure Connection Service
 
-`secureConnection.platformClient.enabled` (off by default) switches the Secure Connection Service from an agent to the identity service's platform client `secure_connection`, which holds the `secure_connector` role. It replaces an `identity.agentRegistration` entry and its `platformRoles: [secure_connector]` grant. When it is on:
+Set `secureConnection.platformClient.enabled: true` to have the Secure Connection Service sign in to the identity service as its own platform client, `secure_connection`, instead of as a registered agent. It then needs no `identity.agentRegistration` entry and no `platformRoles: [secure_connector]` grant.
 
-- The provisioner generates the service's credential. This needs `provisioner.tag` 0.7.0 or later; rendering fails on an older tag, and without `provisioner.enabled` or `provisioner.external`.
-- The identity service registers the client at startup from the public key the provisioner adds to its Secret. It reads that key only at startup, so on an existing install restart the identity service once the provisioner Job has finished.
-- The Secure Connection Service mounts the generated Secret, which carries `ISTARI_DIGITAL_IDENTITY_SERVICE_CLIENT_CREDENTIALS`, and the chart sets `ISTARI_DIGITAL_IDENTITY_ROUTER_TOKEN_PATH` to `/api/v2/oauth2/token`: a platform client's token carries its roles only from that endpoint. The service image must read that setting; an older image asks the default endpoint and gets a token without its role.
-- The registry must run in identity-service v2 mode and support platform-service tokens. On the service's first token it adopts the user its agent owned, or creates one on an install that never ran it as an agent.
-- The Secret is mounted right after the chart's ConfigMap, so `secureConnection.extraEnvConfigMaps`, `secretName`, `extraEnvSecrets`, and `env` still override it and the token path. A secret that still carries an agent credential under `ISTARI_DIGITAL_IDENTITY_SERVICE_CLIENT_CREDENTIALS` wins over the provisioner's; remove that key, then restart the Secure Connection Service, since a running Pod keeps the environment it started with.
-- The chart does not set `ISTARI_DIGITAL_IDENTITY_ROUTER_ENABLED` or `ISTARI_DIGITAL_IDENTITY_ROUTER_URL`; the service uses the credential only when those are set in its secret or `secureConnection.env`.
-- With `provisioner.external`, set `secureConnection.platformClient.enabled` in both releases. The provisioner's release generates the credential from it even with `secureConnection.enabled` off there; the consumer's release mounts it.
+Before turning it on:
 
-Turning the value off again returns the service to the credential its own secret carries, and the provisioner's next run deletes the generated one. If you removed the agent credential from that secret, restore it before turning the value off, or the service has no credential.
+- Run the provisioner, in this release (`provisioner.enabled`) or a separate one (`provisioner.external`); the chart fails to render otherwise. With `provisioner.external`, set `secureConnection.platformClient.enabled` in both releases.
+- Run a Secure Connection Service image that supports signing in as a platform client, and a registry in identity-service v2 mode.
+- Keep `ISTARI_DIGITAL_IDENTITY_ROUTER_ENABLED` and `ISTARI_DIGITAL_IDENTITY_ROUTER_URL` set in the service's secret or `secureConnection.env`, as they are for an agent.
+
+To switch an existing install:
+
+1. Set the value, upgrade, and wait for the provisioner Job to finish.
+2. Restart the identity service, which picks up the new client only at startup: `kubectl rollout restart deployment/<fullname>-identity`.
+3. If the service's own secret sets `ISTARI_DIGITAL_IDENTITY_SERVICE_CLIENT_CREDENTIALS`, remove it: a value there overrides the generated credential. Then restart the service: `kubectl rollout restart deployment/<fullname>-secure-connection`.
+4. Once the service signs in, remove its entry from `identity.agentRegistration`.
+
+The service keeps the user its agent owned, so its connections and shares are unchanged.
+
+To switch back, first restore the agent credential to the service's secret if you removed it, then set the value to `false` and upgrade. The provisioner deletes the generated credential.
 
 ## Agent registration
 
@@ -174,7 +181,7 @@ identity:
 - `identity.migrations.runAsJob` must be `true`; the chart fails to render otherwise.
 - The configurator's `zitadel-identity-service-env` secret is listed twice: under `identity.extraEnvSecrets` for identity-service and the Zitadel import, which reads the management key from it, and under `agentRegistration.extraEnvSecrets` for the registration Job, which mounts only `identity.secretName` and its own list.
 - `EXAMPLE_AGENT_KEY` holds the agent's base64-encoded public-only credential blob. Add it to the secret `identity.secretName` names. The identity service never receives the private key.
-- `EXAMPLE_AGENT_USERNAME` and `EXAMPLE_AGENT_PROVIDER_TENANT_ID` stand for the agent's user and organization id variables in that configurator secret.
+- `EXAMPLE_AGENT_USERNAME` and `EXAMPLE_AGENT_PROVIDER_TENANT_ID` are placeholders. Replace them with the names of the variables that hold the agent's user and organization ids in the configurator's secret, or put those variables in a secret of your own and list it under `agentRegistration.extraEnvSecrets`.
 - The entry leaves out `tenantSlug`, so the agent registers in the tenant the Zitadel import (the `identity.idpMigration` hook, on by default for Zitadel deployments) created for its organization, beside the deployment's people.
 
 | Field | Required | Value |
@@ -630,7 +637,7 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | provisioner.secretRotationIteration | int | `1` | Increase by one to replace the credentials the provisioner generates, then restart the identity service, the registry service and MCP. See [Rotating the generated secrets](#rotating-the-generated-secrets). |
 | provisioner.secretValuePrefix | string | `"istsec_"` | Prefix for generated secrets that are free-form strings (the MCP client secret), so log masking and code scanning can recognise them. Empty for none. After changing it, restart MCP once the provisioner Job has completed. |
 | provisioner.serviceAccountAnnotations | object | `{}` | Annotations on the provisioner ServiceAccount — e.g. for a pod-identity annotation. |
-| provisioner.tag | string | `"0.7.0"` | Image tag. `secureConnection.platformClient.enabled` needs 0.7.0 or later. |
+| provisioner.tag | string | `"0.7.0"` | Image tag. |
 | provisioner.tolerations | list | `[]` | Tolerations for the provisioning Job pod. |
 | secureConnection.affinity | object | `{}` | Affinity |
 | secureConnection.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
@@ -661,7 +668,7 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | secureConnection.migrations.podLabels | object | `{}` | Extra labels for the migration Job Pod template only (in addition to the standard secure-connection labels). |
 | secureConnection.migrations.runAsJob | bool | `false` | Run Alembic database migrations as a Helm `pre-install` / `pre-upgrade` Job instead of a Deployment `initContainer`. When `true`, a `Job` runs `alembic upgrade head` once per release before the secure-connection Deployment rolls out; the secure-connection `ServiceAccount` and env `ConfigMap` are annotated with the same hooks so they exist before the Job runs. When `false`, migrations run in an `initContainer` on each secure-connection Pod before the main container starts (legacy behavior). |
 | secureConnection.nodeSelector | object | `{}` | Node selector |
-| secureConnection.platformClient.enabled | bool | `false` | Authenticate as the Identity Service platform client `secure_connection` instead of an agent. Needs `provisioner.enabled` with `provisioner.tag` 0.7.0 or later, or `provisioner.external`; rendering fails otherwise. The service image must read `ISTARI_DIGITAL_IDENTITY_ROUTER_TOKEN_PATH`. When on, the provisioner generates the credential, the service mounts it, and the chart sets the token path to `/api/v2/oauth2/token`. `extraEnvConfigMaps`, `secretName`, `extraEnvSecrets`, and `env` still override both. See [Secure Connection Service](#secure-connection-service). |
+| secureConnection.platformClient.enabled | bool | `false` | Sign in to the Identity Service as its platform client `secure_connection` instead of as a registered agent. Needs `provisioner.enabled` or `provisioner.external`. See [Secure Connection Service](#secure-connection-service) for how to switch, and back. |
 | secureConnection.podAnnotations | object | `{}` | Additional annotations to add to pods |
 | secureConnection.podLabels | object | `{}` | Additional labels to add to pods |
 | secureConnection.podSecurityContext | object | `{"fsGroup":65532}` | Pod security context |
