@@ -4,7 +4,7 @@ Breaking changes and upgrade steps for the istari-platform chart.
 
 ## 8.0.0
 
-The chart now gives the registry, identity, MCP and Secure Connection services the cluster-internal URL of every other service. This changes the environment variables the chart sets for them.
+The chart now gives the registry, identity, MCP and Secure Connection services the cluster-internal URL of every other service the release deploys. This changes the environment variables the chart sets for them.
 
 - `ISTARI_DIGITAL_REGISTRY_SERVICE_URL` still holds the registry's cluster-internal URL, which is now also in `ISTARI_DIGITAL_REGISTRY_SERVICE_INTERNAL_URL`. Setting `common.registryFqdn` changes it to the registry's external URL, `https://<common.registryFqdn>`.
 - `ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL` is renamed `ISTARI_DIGITAL_API_INTERNAL_URL`, and is set only when `apiGateway.enabled` is `true`. The old name is no longer set.

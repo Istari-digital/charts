@@ -296,14 +296,22 @@ The mcp OIDC redirect URI (`https://<mcp host>/auth/callback`).
 {{- end }}
 
 {{/*
-Base URLs for the platform's backend services, emitted into each backend's ConfigMap: in-cluster
-addresses first, then public ones. The API URL also serves as identity-service's token audience.
+Backend service URLs for each backend's ConfigMap: in-cluster ones (deployed services only, as they
+outrank an external service's public URL), then public ones. The API URL is also identity's audience.
 */}}
 {{- define "istari-platform.serviceUrls" -}}
+{{- if .Values.fileservice.enabled }}
 ISTARI_DIGITAL_REGISTRY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "fileservice.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.identity.enabled }}
 ISTARI_DIGITAL_IDENTITY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "identity.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.mcp.enabled }}
 ISTARI_DIGITAL_MCP_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "mcp.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.secureConnection.enabled }}
 ISTARI_DIGITAL_SECURE_CONNECTION_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "secure-connection.fullname" .) | quote }}
+{{- end }}
 {{- if .Values.apiGateway.enabled }}
 ISTARI_DIGITAL_API_INTERNAL_URL: {{ printf "http://%s" (include "api-gateway.fullname" .) | quote }}
 ISTARI_DIGITAL_API_URL: {{ include "istari-platform.apiGatewayUrl" . | quote }}

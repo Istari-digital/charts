@@ -19,7 +19,7 @@ metadata:
     helm.sh/resource-policy: keep
   {{- end }}
 data:
-  {{- include "istari-platform.serviceUrls" . | nindent 2 }}
+  {{- include "istari-platform.serviceUrls" . | trim | nindent 2 }}
   {{- $identityFqdn := trim .Values.common.identityFqdn }}
   {{- if and $identityFqdn (not .Values.apiGateway.enabled) }}
   # Without the gateway, identity-service's issuer defaults to localhost and rejects assertions the backends sign for this URL.
