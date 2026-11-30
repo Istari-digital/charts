@@ -219,9 +219,9 @@ first in `envFrom` so user-supplied sources and explicit `env` still override it
 Platform hostnames live under `common`: `mainFqdn` is the platform host (the frontend FQDN),
 and other hosts default to subdomains of it (`api.<mainFqdn>`, `mcp.<mainFqdn>`), each
 overridable with a scheme-less `*FqdnOverride`. `registryFqdn` and `identityFqdn` are the
-exception: empty by default, and when set they only add that service's public URL variable (the
-registry's also feeds the frontend; with the gateway off, the identity host also becomes
-identity-service's JWT issuer). Everything under `common` is scheme-less — add `https://`
+exception: empty by default, and when set they fill that service's public URL variable (the
+registry's otherwise keeps the in-cluster URL older images read, and also feeds the frontend;
+with the gateway off, the identity host also becomes identity-service's JWT issuer). Everything under `common` is scheme-less — add `https://`
 only where a URL is emitted. The `istari-platform.apiGatewayUrl` helper deliberately
 derives the gateway URL from `common.mainFqdn`: the one sanctioned exception to the
 never-derive-one-value's-default-from-another rule, because the whole domain surface is meant to
