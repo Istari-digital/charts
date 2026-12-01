@@ -20,3 +20,8 @@ full semver tag is checked; <0.4.0-0 also rejects older prereleases. */ -}}
 {{- if and .Values.provisioner.enabled .Values.identity.enabled (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $provisionerTag) (semverCompare "<0.4.0-0" $provisionerTag) }}
 {{- fail (printf "provisioner.tag %q is too old for identity: images before 0.4.0 do not generate the identity service's keys, so its pods cannot start. Set provisioner.tag to 0.4.0 or later." $provisionerTag) }}
 {{- end }}
+{{- /* The platform client needs a credential the provisioner writes, or the service waits on a
+Secret that never arrives. */ -}}
+{{- if and (eq (include "secure-connection.platformClient" .) "true") (not (or .Values.provisioner.enabled .Values.provisioner.external)) }}
+{{- fail "secureConnection.platformClient.enabled needs provisioner.enabled or provisioner.external: the provisioner generates the platform client's credential." }}
+{{- end }}
