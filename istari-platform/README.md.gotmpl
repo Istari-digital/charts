@@ -154,7 +154,7 @@ kubectl exec deployment/<fullname>-fileservice -c istari-platform -- \
 
 `--dry-run` checks without writing. The `secure_connection` principal id is the `principal_id` of its entry in the identity service's `GET /api/v2/roles/secure_connector/holders`.
 
-To switch back, first restore the agent credential to the service's secret if you removed it, then set the value to `false` and upgrade. The provisioner deletes the generated credential.
+To switch back, first restore the agent credential to the service's secret if you removed it, then set the value to `false` and upgrade. The provisioner deletes the generated credential, but the identity service keeps the `secure_connection` client, its key and its `secure_connector` grant, so a copy of the old key still signs in. Deactivate it as a platform administrator with `POST /api/v2/principals/<secure_connection principal id>/deactivate`. To turn the value on again later, first activate it with `POST /api/v2/principals/<secure_connection principal id>/activate`.
 
 ## Agent registration
 
