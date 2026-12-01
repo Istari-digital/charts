@@ -144,7 +144,7 @@ To switch an existing install:
 1. Set the value, upgrade, and wait for the provisioner Job to finish.
 2. Restart the identity service, which picks up the new client only at startup: `kubectl rollout restart deployment/<fullname>-identity`.
 3. If the service's own secret sets `ISTARI_DIGITAL_IDENTITY_SERVICE_CLIENT_CREDENTIALS`, remove it: a value there overrides the generated credential. Then restart the service: `kubectl rollout restart deployment/<fullname>-secure-connection`.
-4. Once the service signs in, remove its entry from `identity.agentRegistration`.
+4. Once the service signs in, remove its entry from `identity.agentRegistration` and upgrade. The identity service keeps the old agent's key and `secure_connector` grant, so deactivate the agent as a platform administrator with `POST /api/v2/principals/<agent-principal-id>/deactivate`. `<agent-principal-id>` is the `principal_id` of the agent's entry (kind `agent`) in the identity service's `GET /api/v2/roles/secure_connector/holders`.
 
 The service keeps the user its agent owned, so its connections and shares are unchanged. The registry refuses the service with a 403 when it can't tell which user that is: no user belongs to the agents holding `secure_connector`, or more than one does. Link the right one, then restart the service:
 
