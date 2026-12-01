@@ -201,8 +201,8 @@ frontend:
   registry: "istaridigital.jfrog.io/customer-docker"
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "frontend-service"
-  # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "9.0.2"
+  # -- Image tag. The combination of registry, image, and tag will be used to pull the image. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, must be 9.1.0 or later.
+  tag: "9.1.0"
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.

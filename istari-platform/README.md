@@ -193,6 +193,7 @@ With `identity.oidc.provider: local`, people sign in with local accounts stored 
 
 - One Helm release must deploy every platform service you run, including the API gateway. A release that deploys a service without the gateway fails to render, and releases that each enable the gateway conflict over its resources.
 - `identity.tag` must be 2.5.0 or later. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, the chart refuses to render with an older tag.
+- `frontend.tag` must be 9.1.0 or later. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, the chart refuses to render with an older tag, because older web apps have no local sign-in pages.
 
 ### Required values
 
@@ -669,7 +670,7 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | frontend.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | frontend.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | frontend.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| frontend.tag | string | `"9.0.2"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| frontend.tag | string | `"9.1.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, must be 9.1.0 or later. |
 | frontend.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | frontend.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | frontend.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
