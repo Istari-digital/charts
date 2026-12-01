@@ -302,7 +302,7 @@ The Secure Connection Service needs a credential that identity-service accepts, 
          - secure_connector
    ```
 
-   `name` only labels the registration Job; the agent's identity comes from the credential. The agent joins the installation's default tenant, `default` on a new install, unless the entry sets `tenantSlug`. With an identity provider, the entry must set `tenantSlug`, or `providerName` and `providerTenantIdEnv`. [Agent registration](#agent-registration) describes the other fields.
+   `name` only labels the registration Job; the agent's identity comes from the credential. The agent joins the tenant `tenantSlug` names. Without `tenantSlug`, it joins the tenant mapped to `providerName` and `providerTenantIdEnv`, or under `local` the installation's default tenant, `default` on a new install. With an identity provider, the entry must set `tenantSlug`, or `providerName` and `providerTenantIdEnv`. [Agent registration](#agent-registration) describes the other fields.
 
 5. Delete `creds/`, which holds the private key.
 
