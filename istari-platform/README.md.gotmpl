@@ -149,12 +149,12 @@ The service keeps the user its agent owned, so its connections and shares are un
 
 ```sh
 kubectl exec deployment/<fullname>-fileservice -c istari-platform -- \
-  python -m fileservice2.identity.link_platform_service --user-id <registry user id> --principal-id <secure_connection principal id>
+  python -m fileservice2.identity.link_platform_service --user-id <registry-user-id> --principal-id <secure-connection-principal-id>
 ```
 
-`--dry-run` checks without writing. A user registered as a person, such as a machine user that signed in with a personal access token, also needs `--allow-human-row`. The `secure_connection` principal id is the `principal_id` of its entry in the identity service's `GET /api/v2/roles/secure_connector/holders`.
+`--dry-run` checks without writing. A user registered as a person, such as a machine user that signed in with a personal access token, also needs `--allow-human-row`. `<secure-connection-principal-id>` is the `principal_id` of its entry in the identity service's `GET /api/v2/roles/secure_connector/holders`.
 
-To switch back, first restore the agent credential to the service's secret if you removed it, then set the value to `false` and upgrade. The provisioner deletes the generated credential, but the identity service keeps the `secure_connection` client, its key and its `secure_connector` grant, so a copy of the old key still signs in. Deactivate it as a platform administrator with `POST /api/v2/principals/<secure_connection principal id>/deactivate`. To turn the value on again later, follow the steps above and activate it with `POST /api/v2/principals/<secure_connection principal id>/activate` only after restarting the identity service, which replaces the old key with the newly generated one.
+To switch back, first restore the agent credential to the service's secret if you removed it, then set the value to `false` and upgrade (with `provisioner.external`, in both releases). The provisioner deletes the generated credential, but the identity service keeps the `secure_connection` client, its key and its `secure_connector` grant, so a copy of the old key still signs in. Deactivate it as a platform administrator with `POST /api/v2/principals/<secure-connection-principal-id>/deactivate`. To turn the value on again later, follow the steps above and activate it with `POST /api/v2/principals/<secure-connection-principal-id>/activate` only once `kubectl rollout status deployment/<fullname>-identity` reports the restart complete: the restarted identity service replaces the old key with the newly generated one.
 
 ## Agent registration
 
