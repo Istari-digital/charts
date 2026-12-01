@@ -146,7 +146,14 @@ To switch an existing install:
 3. If the service's own secret sets `ISTARI_DIGITAL_IDENTITY_SERVICE_CLIENT_CREDENTIALS`, remove it: a value there overrides the generated credential. Then restart the service: `kubectl rollout restart deployment/<fullname>-secure-connection`.
 4. Once the service signs in, remove its entry from `identity.agentRegistration`.
 
-The service keeps the user its agent owned, so its connections and shares are unchanged.
+The service keeps the user its agent owned, so its connections and shares are unchanged. The registry refuses the service with a 403 when it can't tell which user that is: no user belongs to the agents holding `secure_connector`, or more than one does. Link the right one, then restart the service:
+
+```sh
+kubectl exec deployment/<fullname>-fileservice -c istari-platform -- \
+  python -m fileservice2.identity.link_platform_service --user-id <registry user id> --principal-id <secure_connection principal id>
+```
+
+`--dry-run` checks without writing. The `secure_connection` principal id is the `principal_id` of its entry in the identity service's `GET /api/v2/roles/secure_connector/holders`.
 
 To switch back, first restore the agent credential to the service's secret if you removed it, then set the value to `false` and upgrade. The provisioner deletes the generated credential.
 
