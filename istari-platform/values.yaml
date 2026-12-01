@@ -998,8 +998,13 @@ provisioner:
   commonLabels: {}
   # -- Annotations for the provisioning Job Pod template only — the chart defaults `sidecar.istio.io/inject: "false"` here so these one-shot Job pods do not get a (never-exiting) Istio sidecar; your entries merge over that default, so set it to `"true"` to re-enable injection.
   podAnnotations: {}
-  # -- Resources for the provisioner container.
-  resources: {}
+  # -- Resource requests/limits for the provisioner Job.
+  resources:
+    requests:
+      cpu: "1"
+      memory: 512Mi
+    limits:
+      memory: 512Mi
   # -- Node selector for the provisioning Job pod.
   nodeSelector: {}
   # -- Affinity for the provisioning Job pod.
