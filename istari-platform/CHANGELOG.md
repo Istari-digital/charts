@@ -2,7 +2,7 @@
 
 Breaking changes and upgrade steps for the istari-platform chart.
 
-## 8.0.0
+## 11.0.0
 
 The chart now gives the registry, identity, MCP and Secure Connection services the cluster-internal URL of every other service the release deploys. This changes the environment variables the chart sets for them.
 
