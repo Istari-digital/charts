@@ -1615,8 +1615,10 @@ spicedb:
     secretName: spicedb
     # -- SpiceDB replicas.
     replicas: 3
-    # -- SpiceDB log level.
+    # -- Log level. Allowed values: `trace`, `debug`, `info`, `warn`, `error`.
     logLevel: info
+    # -- Log format.
+    logFormat: json
     # -- Datastore engine.
     datastoreEngine: postgres
     image:
@@ -1624,11 +1626,33 @@ spicedb:
       repository: istaridigital.jfrog.io/remote-docker-chainguard/istaridigital.com/spicedb-fips
       # -- SpiceDB image tag.
       tag: v1.56.2
-    # -- Pull secrets on the SpiceDB ServiceAccount. The umbrella `imagePullSecrets` do not reach this object. Same `{name: ...}` shape the operator chart uses.
+    # -- Labels on the SpiceDBCluster. These match the install doc. Datadog and other Istari-only labels go in `patches`.
+    labels:
+      app: spicedb
+      app.kubernetes.io/component: spicedb
+      app.kubernetes.io/instance: spicedb
+      app.kubernetes.io/managed-by: spicedb-operator
+      app.kubernetes.io/name: spicedb
+    # -- Pull secrets on the SpiceDB ServiceAccount. An empty list uses the chart-wide `imagePullSecrets`. Same `{name: ...}` shape the operator chart uses.
     imagePullSecrets:
     - name: docker-pull-secret
+    # -- Flags for both the deployment and the migrate job. The release check dials out, so it stays off.
+    flags:
+    - --skip-release-check=true
+    # -- Flags for the deployment only. The migrate job rejects serve-only flags. Do not add `--dispatch-upstream-addr`. `--datastore-revision-quantization-interval` is optional tuning and stays off unless you set it here.
+    deploymentFlags:
+    - --telemetry-endpoint=
+    # -- Env vars on the SpiceDB deployment container.
+    env: []
+    # -- Env vars on the migrate job container.
+    migrateEnv: []
+    # -- Resources for the SpiceDB deployment container. Empty leaves the operator default.
+    resources: {}
+    # -- Extra patches appended after the chart's Service, ServiceAccount, Deployment, and Job patches.
+    patches: []
 
 # Passed through to the `spicedb-operator` subchart. The key matches the dependency name.
+# The subchart cannot read the umbrella `imagePullSecrets`, so this list is its own default and matches that secret.
 spicedb-operator:
   # -- Install the SpiceDBCluster CRD with the operator. Leave this `true` so the cluster object has a type. Setting `spicedb.enabled` back to `false` removes the operator and this CRD.
   installCRDs: true
@@ -1637,6 +1661,6 @@ spicedb-operator:
     repository: istaridigital.jfrog.io/remote-docker-chainguard/istaridigital.com/spicedb-operator-fips
     # -- SpiceDB operator image tag.
     tag: v1.27.0
-  # -- Pull secrets for the operator. A list of `{name: ...}`, not a list of strings.
+  # -- Pull secrets for the operator. A list of `{name: ...}`, not a list of strings. Defaults to the chart-wide `docker-pull-secret` because the subchart cannot inherit `imagePullSecrets`.
   imagePullSecrets:
   - name: docker-pull-secret

@@ -187,6 +187,8 @@ SpiceDB is off unless `spicedb.enabled` is `true`. Leave that key in the file. `
 
 Before turning the flag on, create a Secret named by `spicedb.cluster.secretName` (default `spicedb`) with keys `preshared_key` and `datastore_uri`, and point `datastore_uri` at Postgres you already run. The operator image is `spicedb-operator.image`. The cluster image is `spicedb.cluster.image`.
 
+`spicedb.cluster.flags` go to the deployment and the migrate job. `spicedb.cluster.deploymentFlags` go to the deployment only. The defaults disable the release check and the telemetry phone-home. Do not set `--dispatch-upstream-addr`. Add further changes, including Istari-only labels, through `spicedb.cluster.patches`.
+
 The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.installCRDs` is `true`. Setting `spicedb.enabled` back to `false` removes the operator and that CRD. Kubernetes then deletes the `SpiceDBCluster` objects.
 
 {{ template "chart.valuesSection" . }}

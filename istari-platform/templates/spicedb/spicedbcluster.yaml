@@ -1,24 +1,27 @@
 {{- if .Values.spicedb.enabled }}
+{{- $pullSecrets := .Values.spicedb.cluster.imagePullSecrets -}}
+{{- if not $pullSecrets -}}
+{{- $pullSecrets = .Values.imagePullSecrets -}}
+{{- end -}}
 apiVersion: authzed.com/v1alpha1
 kind: SpiceDBCluster
 metadata:
   name: spicedb
   namespace: {{ .Release.Namespace }}
   labels:
-    app: spicedb
-    app.kubernetes.io/name: spicedb
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    {{- toYaml .Values.spicedb.cluster.labels | nindent 4 }}
 spec:
   secretName: {{ .Values.spicedb.cluster.secretName | quote }}
   config:
     replicas: {{ .Values.spicedb.cluster.replicas }}
     datastoreEngine: {{ .Values.spicedb.cluster.datastoreEngine | quote }}
     image: {{ printf "%s:%s" .Values.spicedb.cluster.image.repository .Values.spicedb.cluster.image.tag | quote }}
-    logFormat: json
+    logFormat: {{ .Values.spicedb.cluster.logFormat | quote }}
     logLevel: {{ .Values.spicedb.cluster.logLevel | quote }}
   patches:
   - kind: Service
+    # This will have no impact if Istio isn't installed.
+    # It instructs Istio to use gRPC with the SpiceDB dispatch port (50053).
     patch:
       spec:
         ports:
@@ -29,7 +32,7 @@ spec:
   - kind: ServiceAccount
     patch:
       imagePullSecrets:
-        {{- toYaml .Values.spicedb.cluster.imagePullSecrets | nindent 8 }}
+        {{- toYaml $pullSecrets | nindent 8 }}
   - kind: Deployment
     patch:
       spec:
@@ -37,17 +40,39 @@ spec:
           spec:
             containers:
             - name: spicedb
-              # Empty value disables phone-home to telemetry.authzed.com.
               # Do not set --dispatch-upstream-addr. The operator injects a per-pod
               # kubernetes:// address, and a ClusterIP VIP causes GOAWAY (incident 2026-06-09).
+              # --telemetry-endpoint= is serve-only. The migrate job rejects it.
               args:
-              - "--telemetry-endpoint="
+                {{- concat .Values.spicedb.cluster.deploymentFlags .Values.spicedb.cluster.flags | toYaml | nindent 16 }}
+              {{- with .Values.spicedb.cluster.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with .Values.spicedb.cluster.env }}
+              env:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
   - kind: Job
     patch:
       spec:
         template:
           metadata:
             labels:
-              # Migrate talks to Postgres and has hung on shutdown with Istio injected.
+              # This label will have no impact if Istio isn't installed.
+              # We disable Istio here because the spicedb-migrate pod sometimes has trouble shutting down
+              # when it is enabled, and traffic from this pod is egress to RDS, not intra-cluster.
               sidecar.istio.io/inject: "false"
+          spec:
+            containers:
+            - name: migrate
+              args:
+                {{- toYaml .Values.spicedb.cluster.flags | nindent 16 }}
+              {{- with .Values.spicedb.cluster.migrateEnv }}
+              env:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+  {{ with .Values.spicedb.cluster.patches }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 {{- end }}
