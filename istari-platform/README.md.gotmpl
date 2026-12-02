@@ -328,7 +328,7 @@ identity-service limits sign-in attempts per client address (`identity.localAcco
 
 If `apiGateway.trustedProxies` is empty, the gateway sends identity-service the load balancer's address for every request. Everyone then shares one sign-in limit, and one client can make sign-in fail with HTTP 429 for everyone. Set it to the load balancer and ingress controller in front of the gateway.
 
-If `identity.trustedProxies` includes the pod network, allow only the API gateway to reach identity-service, for example with a NetworkPolicy. Otherwise any pod can claim to be a proxy and send a false client address.
+If `identity.trustedProxies` includes the pod network, set `identity.networkPolicy.enabled: true`. Otherwise any pod that can reach identity-service counts as a proxy, so it can send a false client address on every request, slip past the per-address sign-in limit, and lock any person's password after `signInDisableAfter` failures. The policy admits only this release's own pods: the API gateway and the backends that call identity-service directly. It needs a CNI that enforces NetworkPolicy. Add your metrics scraper to `identity.networkPolicy.extraIngress`, and the ingress controller or Istio ingress gateway when you use `identity.ingress` or `identity.virtualService`.
 
 This applies to traffic that reaches identity-service through the chart's API gateway. If you expose identity-service through `identity.ingress` or `identity.virtualService`, or run it with an Istio sidecar, set `identity.trustedProxies` to the proxies on that path. With a sidecar the list must include `127.0.0.6`, the address the sidecar connects from, or every client shares one sign-in limit per replica. Left empty there, a client can claim any address.
 

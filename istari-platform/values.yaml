@@ -847,6 +847,13 @@ identity:
     resources: {}
   # -- IP addresses or CIDR ranges of the proxies in front of identity-service, such as the API gateway's pods and the ingress controller in front of it. identity-service trusts their `X-Forwarded-For` to find each client's address for its per-address sign-in limit. Required with `identity.oidc.provider: local`; use `127.0.0.1` when clients connect to identity-service directly. Behind an Istio sidecar the list must include `127.0.0.6`, or every client shares one sign-in limit. Left empty, behind the chart's API gateway every client shares one sign-in limit, and with `identity.ingress`, `identity.virtualService` or an Istio sidecar identity-service believes any `X-Forwarded-For` a client sends. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
   trustedProxies: []
+  # -- A NetworkPolicy that admits traffic to identity-service only from this release's own pods (the API gateway and the backends that call identity-service directly) and from `extraIngress`. Turn it on when `identity.trustedProxies` includes the pod network, or any pod can send a false `X-Forwarded-For`. Requires a CNI that enforces NetworkPolicy.
+  # @default -- (see fields below)
+  networkPolicy:
+    # -- Create the NetworkPolicy. Off by default so it cannot cut off clients on clusters you have not checked.
+    enabled: false
+    # -- Extra ingress rules, appended verbatim. Add your metrics scraper, and the ingress controller or Istio ingress gateway when you set `identity.ingress` or `identity.virtualService`.
+    extraIngress: []
   # -- identity-service's password and sign-in settings, used only with `identity.oidc.provider: local`, and the first platform admin (`firstAdmin`). Each renders only when set; unset keeps identity-service's own default. With an identity provider configured, identity-service logs that a set value is ignored.
   # @default -- (see fields below)
   localAccounts:
