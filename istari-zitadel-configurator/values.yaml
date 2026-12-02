@@ -127,7 +127,7 @@ configurator:
 
   # -- Ziatdel domain
   zitadel_domain: "zitadel.domain.com"
-  # -- In-cluster Zitadel URL, including scheme and any non-default port, e.g. `http://zitadel.<namespace>.svc.cluster.local:8080`. Leave empty to have services reach Zitadel through its public address. Restart the backend pods after the configurator Job finishes so they pick up a changed value
+  # -- In-cluster base URL used by services to reach Zitadel. Leave empty to use the public address
   zitadel_internal_url: ""
   # -- Ziatdel port
   zitadel_port: 443
