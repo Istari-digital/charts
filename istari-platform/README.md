@@ -48,7 +48,7 @@ Okta, Google, and Lastwall integrations are **Preview**, not generally available
 
 Set `identity.oidc.provider` to one of `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`, or to `local` to use local accounts instead (see [Installing with no identity provider](#installing-with-no-identity-provider)). The chart refuses to render without it. Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
 
-With any provider other than `zitadel`, no service uses Zitadel, even while a Zitadel configurator Secret is still listed. While registry-service, the frontend, MCP or the Secure Connection Service is enabled, the chart refuses to render unless `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` are `true`. To run the Secure Connection Service, register its credential as [The Secure Connection Service](#the-secure-connection-service) describes.
+With any provider other than `zitadel`, no service uses Zitadel, even while a Zitadel configurator Secret is still listed. While registry-service, the frontend, MCP or the Secure Connection Service is enabled, set `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` to `true`. To run the Secure Connection Service, register its credential as [The Secure Connection Service](#the-secure-connection-service) describes.
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
@@ -69,7 +69,7 @@ provisioner:
 
 The chart then deploys no identity service and no provisioner, whose generated keys serve only the identity service, and the registry service, the frontend and MCP authenticate directly against your identity provider. Setting only `identity.enabled: false` leaves those services configured to use an identity service that is not deployed, so sign-in fails. The API Gateway remains the default route. To disable it too, explicitly configure direct Registry access and upstream authentication for each client, including the frontend's `VITE_FILE_AUTH_ENDPOINT`.
 
-Leave `identity.oidc.provider` unset or `zitadel`: with any other provider, the chart refuses to render without identity-service while registry-service, the frontend, MCP or the Secure Connection Service is enabled.
+Leave `identity.oidc.provider` unset or `zitadel`: with any other provider, registry-service, the frontend, MCP and the Secure Connection Service need identity-service.
 
 These values keep identity-service off on an install that never enabled it; turning it off after it has been on hasn't been tested.
 
