@@ -10,7 +10,7 @@ OIDC_PRIVATE_KEY).
 
 Reads the identity.oidc.* fields directly — values.yaml is the source of truth
 for their defaults (per AGENTS.md), so the template adds no fallbacks of its own.
-The provider always emits; validations.yaml requires it and checks it against
+The provider always emits, under both of its names, with any identity.env override applied; validations.yaml requires it and checks it against
 identity.providers. Each other field emits only when non-empty, and clientAuthMethod
 is validated (except under `local`, where identity-service ignores it), so a typo fails
 `helm template` rather than the running pod. Under local the fields still emit;
@@ -21,8 +21,12 @@ one) is left to identity-service, which checks it at startup.
 {{- $oidc := .oidc -}}
 {{- $authMethod := $oidc.clientAuthMethod -}}
 {{- if and $authMethod (ne (include "identity.provider" .) "local") (not (has $authMethod (list "private_key_jwt" "client_secret_basic" "client_secret_post"))) }}{{- fail (printf "identity.oidc.clientAuthMethod must be one of private_key_jwt, client_secret_basic, client_secret_post, got %q" $authMethod) }}{{- end }}
+{{- /* IDP_PROVIDER is the name identity-service read before SIGN_IN_PROVIDER; both carry the provider so an older pinned image runs the same one. */}}
+{{- $provider := include "identity.provider" . }}
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER
-  value: {{ $oidc.provider | quote }}
+  value: {{ $provider | quote }}
+- name: ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER
+  value: {{ $provider | quote }}
 {{- with $oidc.issuer }}
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_ISSUER
   value: {{ . | quote }}
@@ -47,7 +51,7 @@ one) is left to identity-service, which checks it at startup.
 
 {{/*
 The provider identity-service will run, from the identity values (.Values.identity).
-identity.env is appended last, so its SIGN_IN_PROVIDER entry beats identity.oidc.provider.
+identity.env is appended last, so its last SIGN_IN_PROVIDER or IDP_PROVIDER entry beats identity.oidc.provider.
 validations.yaml refuses entries without a literal value (valueFrom, $(VAR), none), so the fallback below never applies to a rendered release.
 */}}
 {{- define "identity.provider" -}}
@@ -56,7 +60,7 @@ validations.yaml refuses entries without a literal value (valueFrom, $(VAR), non
 {{- with $id.oidc }}{{ with .provider }}{{ $base = toString . }}{{ end }}{{ end -}}
 {{- $r := $base -}}
 {{- range $id.env }}
-{{- if eq .name "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" }}
+{{- if has (toString .name) (list "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" "ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER") }}
 {{- if and (hasKey . "value") (not (contains "$(" (toString (default "" .value)))) }}{{ $r = toString (default "" .value) }}{{ else }}{{ $r = $base }}{{ end }}
 {{- end }}
 {{- end -}}

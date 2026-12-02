@@ -17,19 +17,25 @@ A value carrying a scheme or path (a common migration mistake) would render e.g.
 {{- /* The provider checks below see only identity.oidc.provider and a literal identity.env value, so
 refuse a provider set anywhere else: identity-service and its Jobs then run the provider they check. */ -}}
 {{- if .Values.identity.enabled }}
+{{- $providerNames := list "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" "ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER" }}
 {{- range $key := list "migrations" "agentRegistration" }}
 {{- range (index $.Values.identity $key).env }}
-{{- if eq (toString .name) "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" }}
-{{- fail (printf "identity.%s.env sets ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER, which identity-service itself would not run: remove it and set the provider in identity.oidc.provider (or identity.env), so identity-service and every workload run the same one" $key) }}
+{{- if has (toString .name) $providerNames }}
+{{- fail (printf "identity.%s.env sets %s, which identity-service itself would not run: remove it and set the provider in identity.oidc.provider (or identity.env), so identity-service and every workload run the same one" $key .name) }}
 {{- end }}
 {{- end }}
 {{- end }}
-{{- $providerEntry := dict }}
+{{- $providerEntries := dict }}
 {{- range .Values.identity.env }}
-{{- if eq (toString .name) "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" }}{{- $providerEntry = . }}{{- end }}
+{{- if has (toString .name) $providerNames }}{{- $_ := set $providerEntries (toString .name) . }}{{- end }}
 {{- end }}
-{{- if and (hasKey $providerEntry "name") (or $providerEntry.valueFrom (not $providerEntry.value) (contains "$(" (toString (default "" $providerEntry.value)))) }}
-{{- fail "identity.env sets ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER without a literal value (through valueFrom, a $(VAR) reference, or no value), which the chart cannot read: give it a literal provider value, or remove it and set identity.oidc.provider" }}
+{{- range $name, $entry := $providerEntries }}
+{{- if or $entry.valueFrom (not $entry.value) (contains "$(" (toString $entry.value)) }}
+{{- fail (printf "identity.env sets %s without a literal value (through valueFrom, a $(VAR) reference, or no value), which the chart cannot read: give it a literal provider value, or remove it and set identity.oidc.provider" $name) }}
+{{- end }}
+{{- end }}
+{{- if and (eq (len $providerEntries) 2) (ne (toString (index $providerEntries (index $providerNames 0)).value) (toString (index $providerEntries (index $providerNames 1)).value)) }}
+{{- fail "identity.env sets ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER and ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER to different values: the chart sets both to the provider, so set one of them, or identity.oidc.provider" }}
 {{- end }}
 {{- end }}
 {{- $provider := include "istari-platform.identityProvider" . }}
