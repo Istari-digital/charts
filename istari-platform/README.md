@@ -238,7 +238,7 @@ The web app and the API must be on the same site, meaning the same registrable d
 
 ### Choosing the first admin's password
 
-Skip this to have the hook generate a temporary password. For that, set `identity.localAccounts.firstAdmin.email` at `helm install`. If you set it on a `helm upgrade` instead, supply the password with `passwordSecret.name` (the steps below); otherwise the hook fails and its log asks you to create the Secret or supply a password.
+Skip this to have the hook generate a temporary password.
 
 1. Create a Secret holding the password in the release's namespace, before `helm install`.
 2. Set `identity.localAccounts.firstAdmin.passwordSecret.name` to the Secret's name, and `passwordSecret.key` if the key is not `password`.
@@ -336,7 +336,7 @@ This applies to traffic that reaches identity-service through the chart's API ga
 
 If you chose the password, skip steps 2 and 4.
 
-1. Run `helm install`. A hook creates the admin as a local platform admin. Unless you chose the password, it writes a temporary password to the Secret `istari-identity-local-admin-password`. If `helm install` fails at the hook, read its log:
+1. Run `helm install`. A hook creates the admin as a local platform admin. Unless you chose the password, it creates the Secret `istari-identity-local-admin-password` holding a temporary password. If `helm install` fails at the hook, read its log:
 
    ```bash
    kubectl logs -n <namespace> job/istari-identity-local-admin-bootstrap
@@ -357,7 +357,7 @@ If you chose the password, skip steps 2 and 4.
    kubectl delete secret istari-identity-local-admin-password -n <namespace>
    ```
 
-If you deploy with Argo CD or a similar tool, read the password before the next sync. These tools run install hooks on every sync. Each sync recreates the Secret empty and leaves the admin unchanged, so a password nobody read is lost. Issue a new one with `reset-password`, below.
+Until you delete it, the Secret keeps the password. Once the admin exists, no `helm upgrade`, reinstall against the same database or Argo CD sync changes the Secret, and `helm uninstall` leaves it.
 
 ### Recovering a locked-out admin
 
@@ -689,7 +689,7 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. With `identity.oidc.provider: local`, a pre-install and pre-upgrade hook creates this person as a local platform admin when no active platform admin exists and nobody holds the email. With an identity provider, the hook creates nobody. Requires `identity.tag` 2.5.0 or later. |
 | identity.localAccounts.firstAdmin.familyName | string | `""` | Family name of the first platform admin. At most 200 characters. |
 | identity.localAccounts.firstAdmin.givenName | string | `""` | Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters. |
-| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret holding a password you choose for the first admin, who must change it at first sign-in. Create it before installing, and keep it while `name` is set: the hook reads it on every install and upgrade. Leave `name` empty to have the hook generate a temporary password and write it to the Secret `<fullnameOverride, or the release name when that is empty>-identity-local-admin-password`, shortened with a hash past 63 characters, under the key `password`. The chart creates that Secret on `helm install` only. |
+| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret holding a password you choose for the first admin, who must change it at first sign-in. Create it before installing, and keep it while `name` is set: the hook reads it on every install and upgrade. Leave `name` empty to have the hook generate a temporary password and write it to the Secret `<fullnameOverride, or the release name when that is empty>-identity-local-admin-password`, shortened with a hash past 63 characters, under the key `password`. The hook creates that Secret when it creates the admin. Once the admin exists, no upgrade, reinstall or Argo CD sync changes the Secret, and uninstall leaves it: delete it once the admin has signed in. |
 | identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
 | identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
 | identity.localAccounts.firstAdmin.podAnnotations | object | `{}` | Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default. |

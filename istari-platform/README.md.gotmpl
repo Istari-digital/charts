@@ -238,7 +238,7 @@ The web app and the API must be on the same site, meaning the same registrable d
 
 ### Choosing the first admin's password
 
-Skip this to have the hook generate a temporary password. For that, set `identity.localAccounts.firstAdmin.email` at `helm install`. If you set it on a `helm upgrade` instead, supply the password with `passwordSecret.name` (the steps below); otherwise the hook fails and its log asks you to create the Secret or supply a password.
+Skip this to have the hook generate a temporary password.
 
 1. Create a Secret holding the password in the release's namespace, before `helm install`.
 2. Set `identity.localAccounts.firstAdmin.passwordSecret.name` to the Secret's name, and `passwordSecret.key` if the key is not `password`.
@@ -336,7 +336,7 @@ This applies to traffic that reaches identity-service through the chart's API ga
 
 If you chose the password, skip steps 2 and 4.
 
-1. Run `helm install`. A hook creates the admin as a local platform admin. Unless you chose the password, it writes a temporary password to the Secret `istari-identity-local-admin-password`. If `helm install` fails at the hook, read its log:
+1. Run `helm install`. A hook creates the admin as a local platform admin. Unless you chose the password, it creates the Secret `istari-identity-local-admin-password` holding a temporary password. If `helm install` fails at the hook, read its log:
 
    ```bash
    kubectl logs -n <namespace> job/istari-identity-local-admin-bootstrap
@@ -357,7 +357,7 @@ If you chose the password, skip steps 2 and 4.
    kubectl delete secret istari-identity-local-admin-password -n <namespace>
    ```
 
-If you deploy with Argo CD or a similar tool, read the password before the next sync. These tools run install hooks on every sync. Each sync recreates the Secret empty and leaves the admin unchanged, so a password nobody read is lost. Issue a new one with `reset-password`, below.
+Until you delete it, the Secret keeps the password. Once the admin exists, no `helm upgrade`, reinstall against the same database or Argo CD sync changes the Secret, and `helm uninstall` leaves it.
 
 ### Recovering a locked-out admin
 
