@@ -231,7 +231,7 @@ identity-service ignores the other `identity.oidc` values under `local`, logging
 
 If the cluster also runs Zitadel and `istari-zitadel-configurator`:
 
-- Leave registry-service's Zitadel settings and Secrets as they are, including its Zitadel domain.
+- Leave registry-service's Zitadel settings and Secrets as they are. registry-service validates, creates and revokes personal access tokens, agent tokens included, through Zitadel, using `FILE_SERVICE_ZITADEL_DOMAIN`, `FILE_SERVICE_ZITADEL_CLIENT_ID`, `FILE_SERVICE_ZITADEL_USER_MANAGER_SECRET` and `FILE_SERVICE_ZITADEL_PROJECT_ID`. Without `FILE_SERVICE_ZITADEL_DOMAIN` it uses a built-in Zitadel address, not your cluster's.
 - Remove `zitadel-identity-service-env` from `identity.extraEnvSecrets`, and from `identity.secretName` if it names it. identity-service ignores the OIDC settings in that Secret and warns about each one at every start. Add it back when you move to Zitadel.
 
 The web app and the API must be on the same site, meaning the same registrable domain, such as `istari.example.com` and `api.istari.example.com`. identity-service checks this at startup and refuses to start otherwise, so `common.apiFqdnOverride` must share `common.mainFqdn`'s registrable domain.
