@@ -319,6 +319,15 @@ ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include 
 {{- end }}
 
 {{/*
+"true" when the registry, frontend and MCP ConfigMaps carry the identity-service toggle: always with
+the API gateway, and without it whenever identity and client integration are on, so those services
+refuse to start for want of an identity URL rather than silently using the identity provider.
+*/}}
+{{- define "istari-platform.clientIdentityToggle" -}}
+{{- if or .Values.apiGateway.enabled (and .Values.identity.enabled .Values.identity.clientIntegration.enabled) }}true{{- end -}}
+{{- end }}
+
+{{/*
 The provider identity-service runs: identity.oidc.provider, or an identity.env override
 of it; see "identity.provider".
 */}}
