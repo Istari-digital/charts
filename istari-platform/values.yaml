@@ -505,8 +505,11 @@ connector:
   extraEnvConfigMaps: []
   # -- Secrets whose entries become environment variables. A ConfigMap is created automatically with the chart-derivable values (ISTARI_CONNECTOR_BASE_URL, ISTARI_CONNECTOR_REGISTRY_URL, and the gateway/identity settings), so these carry only credentials and overrides. With the identity service, list a Secret holding `ISTARI_CONNECTOR_IDENTITY_SERVICE_CLIENT_CREDENTIALS`, the connector's own identity-service client, which proves the connector to the registry. A listed Secret is required, so the pod waits for it rather than starting without it.
   extraEnvSecrets: []
-  # -- Replica count
+  # -- Replica count. Keep 1 unless the connector shares its OAuth state through NATS (`ISTARI_CONNECTOR_NATS_URL`), so a sign-in's callback can reach any replica.
   replicaCount: 1
+  # -- Deployment strategy. `Recreate` by default, so a rollout never runs two pods with separate OAuth state (a sign-in started on the old pod would fail its callback on the new one), at the cost of a few seconds of downtime. Set `{type: RollingUpdate}` once the OAuth state is shared through NATS.
+  strategy:
+    type: Recreate
   # -- Restart policy
   restartPolicy: "Always"
   # -- Additional labels to add to all of this service's resources

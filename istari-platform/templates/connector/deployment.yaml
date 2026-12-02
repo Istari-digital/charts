@@ -22,6 +22,10 @@ spec:
   {{- if not $serviceValues.autoscaling.enabled }}
   replicas: {{ $serviceValues.replicaCount }}
   {{- end }}
+  {{- with $serviceValues.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "connector.selectorLabels" . | nindent 6 }}
@@ -42,6 +46,10 @@ spec:
         {{- end }}
     spec:
       serviceAccountName: {{ include "connector.fullname" . | quote }}
+      # Kubernetes would inject ISTARI_CONNECTOR_PORT=tcp://... (and friends) for this chart's
+      # istari-connector Service, which collide with the image's own ISTARI_CONNECTOR_* settings and
+      # crash startup. Nothing here uses them.
+      enableServiceLinks: false
       {{- with $serviceValues.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}

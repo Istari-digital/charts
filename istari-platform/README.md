@@ -279,12 +279,13 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | connector.podLabels | object | `{}` | Additional labels to add to pods |
 | connector.podSecurityContext | object | `{"fsGroup":65532}` | Pod security context |
 | connector.registry | string | `"istaridigital.jfrog.io/customer-docker"` | Registry URL for images. The combination of registry, image, and tag will be used to pull the image. |
-| connector.replicaCount | int | `1` | Replica count |
+| connector.replicaCount | int | `1` | Replica count. Keep 1 unless the connector shares its OAuth state through NATS (`ISTARI_CONNECTOR_NATS_URL`), so a sign-in's callback can reach any replica. |
 | connector.resources | object | `{"limits":{"memory":"1Gi"},"requests":{"cpu":"250m","memory":"1Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
 | connector.restartPolicy | string | `"Always"` | Restart policy |
 | connector.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | connector.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | connector.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer. |
+| connector.strategy | object | `{"type":"Recreate"}` | Deployment strategy. `Recreate` by default, so a rollout never runs two pods with separate OAuth state (a sign-in started on the old pod would fail its callback on the new one), at the cost of a few seconds of downtime. Set `{type: RollingUpdate}` once the OAuth state is shared through NATS. |
 | connector.tag | string | `"0.1.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | connector.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | connector.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
