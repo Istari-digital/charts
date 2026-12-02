@@ -27,14 +27,6 @@ common:
   apiFqdnOverride: ""
   # -- Override the mcp host outright. Empty uses the default, `mcp.<mainFqdn>`.
   mcpFqdnOverride: ""
-  # -- Public host of the registry service, without a scheme, e.g. `registry.istari.customer-domain.com`.
-  # Leave it empty when clients reach the registry through the API gateway; set it when they reach the
-  # registry directly.
-  registryFqdn: ""
-  # -- Public host of the identity service, without a scheme, e.g. `identity.istari.customer-domain.com`.
-  # Leave it empty when clients reach the identity service through the API gateway; set it when they
-  # reach the identity service directly.
-  identityFqdn: ""
 
 # -- Optional: Trusted certificate bundle for when using a self-signed certificate. This is a PEM-encoded certificate bundle. AWS, Azure, and GCP root certs will also automatically be trusted.
 trustedCertBundle: ""

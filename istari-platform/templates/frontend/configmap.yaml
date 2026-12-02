@@ -14,11 +14,6 @@ metadata:
     {{- include "frontend.labels" . | nindent 4 }}
 data:
   VITE_UI_URL: {{ include "istari-platform.frontendRedirectUri" . | quote }}
-  {{- with trim .Values.common.registryFqdn }}
-  VITE_ISTARI_DIGITAL_REGISTRY_SERVICE_URL: {{ printf "https://%s" . | quote }}
-  # Older frontend images read only this name.
-  VITE_FILE_AUTH_ENDPOINT: {{ printf "https://%s" . | quote }}
-  {{- end }}
   {{- if .Values.apiGateway.enabled }}
   # Routes the browser's registry traffic through <base>/registry.
   # Independent of the identity flag: the gateway wins whenever it is configured.

@@ -316,12 +316,6 @@ ISTARI_DIGITAL_SECURE_CONNECTION_SERVICE_INTERNAL_URL: {{ printf "http://%s" (in
 ISTARI_DIGITAL_API_INTERNAL_URL: {{ printf "http://%s" (include "api-gateway.fullname" .) | quote }}
 ISTARI_DIGITAL_API_URL: {{ include "istari-platform.apiGatewayUrl" . | quote }}
 {{- end }}
-{{- with trim .Values.common.registryFqdn }}
-ISTARI_DIGITAL_REGISTRY_SERVICE_URL: {{ printf "https://%s" . | quote }}
-{{- end }}
-{{- with trim .Values.common.identityFqdn }}
-ISTARI_DIGITAL_IDENTITY_SERVICE_URL: {{ printf "https://%s" . | quote }}
-{{- end }}
 {{- if .Values.mcp.enabled }}
 ISTARI_DIGITAL_MCP_SERVICE_URL: {{ printf "https://%s" (include "istari-platform.mcpHost" .) | quote }}
 {{- end }}

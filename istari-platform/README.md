@@ -64,7 +64,7 @@ provisioner:
   enabled: false
 ```
 
-The chart then deploys no identity service and no provisioner, whose generated keys serve only the identity service, and the registry service, the frontend and MCP authenticate directly against your identity provider. Setting only `identity.enabled: false` leaves those services configured to use an identity service that is not deployed, so sign-in fails. The API Gateway remains the default route. To disable it too, set `common.registryFqdn` to the registry's public host and configure upstream authentication for each client.
+The chart then deploys no identity service and no provisioner, whose generated keys serve only the identity service, and the registry service, the frontend and MCP authenticate directly against your identity provider. Setting only `identity.enabled: false` leaves those services configured to use an identity service that is not deployed, so sign-in fails. The API Gateway remains the default route. To disable it too, explicitly configure direct Registry access and upstream authentication for each client, including the frontend's `VITE_FILE_AUTH_ENDPOINT`.
 
 These values keep identity-service off on an install that never enabled it; turning it off after it has been on hasn't been tested.
 
@@ -235,10 +235,8 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | apiGateway.volumes | list | `[]` | Pod Volumes |
 | common | object | (see fields below) | Chart-wide settings shared across services. |
 | common.apiFqdnOverride | string | `""` | Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the default, `api.<mainFqdn>`. |
-| common.identityFqdn | string | `""` | Public host of the identity service, without a scheme, e.g. `identity.istari.customer-domain.com`. Leave it empty when clients reach the identity service through the API gateway; set it when they reach the identity service directly. |
 | common.mainFqdn | string | `""` | **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect URIs on it. The chart fails to render with an empty value, since every platform host and URL derives from it. |
 | common.mcpFqdnOverride | string | `""` | Override the mcp host outright. Empty uses the default, `mcp.<mainFqdn>`. |
-| common.registryFqdn | string | `""` | Public host of the registry service, without a scheme, e.g. `registry.istari.customer-domain.com`. Leave it empty when clients reach the registry through the API gateway; set it when they reach the registry directly. |
 | commonLabels | object | `{}` | Additional labels to add to all resources of all services |
 | docs.affinity | object | `{}` | Affinity |
 | docs.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
