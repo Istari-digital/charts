@@ -191,8 +191,8 @@ With `identity.oidc.provider: local`, people sign in with local accounts stored 
 ### Requirements
 
 - One Helm release must deploy every platform service you run, including the API gateway. Releases that each enable the gateway conflict over its resources.
-- `identity.tag` must be 2.5.0 or later. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, the chart refuses to render with an older tag.
-- `frontend.tag` must be 9.1.0 or later. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, the chart refuses to render with an older tag, because older web apps have no local sign-in pages.
+- `identity.tag` must be 2.5.0 or later.
+- `frontend.tag` must be 9.1.0 or later, because older web apps have no local sign-in pages.
 
 ### Required values
 

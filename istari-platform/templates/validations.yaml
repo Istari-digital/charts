@@ -46,22 +46,12 @@ refuse a provider set anywhere else: identity-service and its Jobs then run the 
 {{- if and $provider (not (has $provider $providers)) }}
 {{- fail (printf "identity.oidc.provider must be one of %s, got %q" (join ", " $providers) $provider) }}
 {{- end }}
-{{- $firstAdmin := include "istari-platform.firstAdmin" . | fromJson }}
 {{- if and (eq $provider "local") .Values.identity.enabled (not .Values.identity.trustedProxies) }}
 {{- fail "identity.oidc.provider is \"local\", so identity.trustedProxies must be set: identity-service does not start without it under local. Set it to the proxies in front of identity-service (the API gateway pods and the ingress in front of them), or to 127.0.0.1 when clients connect to identity-service directly. Behind an Istio sidecar the list must also include 127.0.0.6." }}
-{{- end }}
-{{- /* Only a full semver tag is checked; <X-0 also lets X's prereleases through. Applies under local accounts, and whenever the hook renders. */ -}}
-{{- $identityTag := toString .Values.identity.tag }}
-{{- if and .Values.identity.enabled (or $firstAdmin.email (eq $provider "local")) (include "istari-platform.isFullSemver" $identityTag) (semverCompare "<2.5.0-0" $identityTag) }}
-{{- fail (printf "identity.tag %q is older than 2.5.0, which identity.oidc.provider \"local\" and identity.localAccounts.firstAdmin.email require: older identity-service images have no local sign-in, and the hook that creates the first admin runs ensure-platform-admins -local-admin-email. Set identity.tag to 2.5.0 or later." $identityTag) }}
-{{- end }}
-{{- $frontendTag := toString .Values.frontend.tag }}
-{{- if and .Values.frontend.enabled (or $firstAdmin.email (eq $provider "local")) (include "istari-platform.isFullSemver" $frontendTag) (semverCompare "<9.1.0-0" $frontendTag) }}
-{{- fail (printf "frontend.tag %q is older than 9.1.0, which identity.oidc.provider \"local\" and identity.localAccounts.firstAdmin.email require: older web apps have no local sign-in pages. Set frontend.tag to 9.1.0 or later." $frontendTag) }}
 {{- end }}
 {{- /* Provisioner images before 0.4.0 never write the identity-keys Secret identity mounts. Only a
 full semver tag is checked; <0.4.0-0 also rejects older prereleases. */ -}}
 {{- $provisionerTag := toString .Values.provisioner.tag }}
-{{- if and .Values.provisioner.enabled .Values.identity.enabled (include "istari-platform.isFullSemver" $provisionerTag) (semverCompare "<0.4.0-0" $provisionerTag) }}
+{{- if and .Values.provisioner.enabled .Values.identity.enabled (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $provisionerTag) (semverCompare "<0.4.0-0" $provisionerTag) }}
 {{- fail (printf "provisioner.tag %q is too old for identity: images before 0.4.0 do not generate the identity service's keys, so its pods cannot start. Set provisioner.tag to 0.4.0 or later." $provisionerTag) }}
 {{- end }}

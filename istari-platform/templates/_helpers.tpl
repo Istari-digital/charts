@@ -346,11 +346,3 @@ Empty otherwise; ensure-platform-admins leaves the Secret empty under an identit
 {{- with $firstAdmin.passwordSecret }}{{ $secretName = .name }}{{ end -}}
 {{- if and $firstAdmin.email (not $secretName) }}true{{ end -}}
 {{- end }}
-
-{{/*
-True for a full semver tag, the only kind the version gates compare; the gates use <X-0 so
-X's own prereleases pass.
-*/}}
-{{- define "istari-platform.isFullSemver" -}}
-{{- if regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" (toString .) }}true{{ end -}}
-{{- end }}
