@@ -190,7 +190,7 @@ With `identity.oidc.provider: local`, people sign in with local accounts stored 
 
 ### Requirements
 
-- One Helm release must deploy every platform service you run, including the API gateway. A release that deploys a service without the gateway fails to render, and releases that each enable the gateway conflict over its resources.
+- One Helm release must deploy every platform service you run, including the API gateway. Releases that each enable the gateway conflict over its resources.
 - `identity.tag` must be 2.5.0 or later. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, the chart refuses to render with an older tag.
 - `frontend.tag` must be 9.1.0 or later. With `identity.oidc.provider: local` or `identity.localAccounts.firstAdmin.email` set, the chart refuses to render with an older tag, because older web apps have no local sign-in pages.
 
@@ -212,7 +212,7 @@ apiGateway:
   enabled: true
 ```
 
-The chart refuses to render with `local` unless each of these is set:
+With `local`, set each of these:
 
 - `identity.enabled: true`, so identity-service runs in the same release.
 - `frontend.enabled: true`, because people sign in with a local password only on the web app's sign-in page, MCP sign-ins included. identity-service sends sign-ins to `/sign-in` on its CORS origin, `https://<common.mainFqdn>`; to use another page, or when the CORS list holds more than one origin or allows all origins (`ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOW_ALL` or `*`), set `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_URL` in `identity.env`.
