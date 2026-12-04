@@ -284,10 +284,10 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | embedder.commonLabels | object | `{}` | Additional labels to add to all of this service's resources |
 | embedder.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":65532}` | Primary container's security context |
 | embedder.deploymentAnnotations | object | `{}` | Additional annotations to add to the deployment |
-| embedder.enabled | bool | `false` | Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must have the `vector` (pgvector) extension; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time. |
+| embedder.enabled | bool | `false` | Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time. |
 | embedder.env | list | `[]` | Extra environment variables for the embedder container |
 | embedder.networkPolicy.enabled | bool | `true` | Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. |
-| embedder.networkPolicy.extraIngress | list | `[]` | Extra `spec.ingress[]` rules, for example to let a metrics scraper reach a service-mesh sidecar on the embedder pods. |
+| embedder.networkPolicy.extraIngress | list | `[]` | Extra `spec.ingress[]` rules. The policy denies all other ingress to the embedder pods, so add a rule here for anything else that must reach them, such as a metrics scraper reading a service-mesh sidecar. |
 | embedder.nodeSelector | object | `{}` | Node selector |
 | embedder.podAnnotations | object | `{}` | Additional annotations to add to pods |
 | embedder.podLabels | object | `{}` | Additional labels to add to pods |
