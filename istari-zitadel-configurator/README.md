@@ -1,6 +1,6 @@
 # istari-zitadel-configurator
 
-![Version: 1.11.5](https://img.shields.io/badge/Version-1.11.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 8.13.4](https://img.shields.io/badge/AppVersion-8.13.4-informational?style=flat-square)
+![Version: 1.14.0](https://img.shields.io/badge/Version-1.14.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 8.13.4](https://img.shields.io/badge/AppVersion-8.13.4-informational?style=flat-square)
 
 A Helm chart for configuring Zitadel instance to work with Istari.
 
@@ -37,6 +37,12 @@ configurator:
   zitadel_domain: "your-zitadel-domain"
   # ... more configuration ...
 ```
+
+## Upgrading to 1.14.0
+
+From 1.14.0, the `zitadel-identity-service-env` Secret this chart writes sets `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER` to `zitadel`. An install whose identity-service signs in through Zitadel needs no values change. Upgrade this chart, and let its hook Job rewrite the Secret, before deploying an identity-service release that requires the provider.
+
+If `override.enabled` replaces this chart's Terraform plan, add `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER: zitadel` to the Secret your plan writes before that rollout.
 
 ## Uninstall
 ```sh
