@@ -195,7 +195,7 @@ fileservice:
 
 # Default values for the embedder, which turns on semantic search in the registry.
 embedder:
-  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, run `helm upgrade` again. After the first enable, existing files are indexed in the background, so results fill in over time.
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, restart the registry pods so the registry creates its search table (with `fileservice.migrations.runAsJob: true`, run `helm upgrade` instead). After the first enable, existing files are indexed in the background, so results fill in over time.
   enabled: false
   # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
   replicaCount: 1
