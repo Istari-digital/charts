@@ -183,7 +183,7 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 
 ## Installing with no identity provider
 
-With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
+With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. Local accounts need identity-service 2.5.0 or later, this chart's default `identity.tag`. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
 
 A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
 
