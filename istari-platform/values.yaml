@@ -195,7 +195,7 @@ fileservice:
 
 # Default values for the embedder, which turns on semantic search in the registry.
 embedder:
-  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time.
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. Requires registry image 13.0.0 or later (`fileservice.tag`); on an older image the embedder cannot start. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time.
   enabled: false
   # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
   replicaCount: 1
