@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 8.0.0](https://img.shields.io/badge/Version-8.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 12.x.x](https://img.shields.io/badge/AppVersion-12.x.x-informational?style=flat-square)
+![Version: 8.1.0](https://img.shields.io/badge/Version-8.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 12.x.x](https://img.shields.io/badge/AppVersion-12.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -45,7 +45,7 @@ The chart supplies the rest of what a default install needs:
 
 Okta, Google, and Lastwall integrations are **Preview**, not generally available.
 
-Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
+Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. To use local accounts instead, set it to `local` (see [Installing with no identity provider](#installing-with-no-identity-provider)). Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
@@ -121,7 +121,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-8.0.0.tgz
+CHART=istari-platform-8.1.0.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -164,7 +164,7 @@ identity:
 | --- | --- | --- |
 | `name` | Yes | Agent name, used in the Job name and the `istari.digital/agent` label: letters, digits, `-` or `_`, beginning and ending with a letter or digit, at most 63 characters. |
 | `keyEnv` | Yes | Env var holding the agent's public-only credential blob. |
-| `tenantSlug` | Unless `providerName` and `providerTenantIdEnv` are set | Tenant to register in; the Job creates it if missing. Leave it out to use the tenant mapped to `providerName` and `providerTenantIdEnv`. |
+| `tenantSlug` | Unless `providerName` and `providerTenantIdEnv` are set, or with `identity.oidc.provider: local`, where it defaults to the default tenant | Tenant to register in; the Job creates it if missing. Leave it out to use the tenant mapped to `providerName` and `providerTenantIdEnv`. |
 | `tenantDisplayName` | No | Display name for a tenant the Job creates. Only with `tenantSlug`. |
 | `providerName` | With `providerTenantIdEnv` | Upstream identity provider, such as `zitadel`. |
 | `providerTenantIdEnv` | With `providerName` | Env var holding the agent's upstream organization id. Maps the tenant to that organization, so the agent's token carries it for Zitadel role lookups. |
@@ -180,6 +180,16 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 
 - **"is already linked to tenant":** the entry sets `tenantSlug` and `providerName`, but the import already mapped that organization to a different tenant. Remove `tenantSlug` and `tenantDisplayName`, or set `tenantSlug` to that tenant's slug, and upgrade again. The failed run leaves an empty tenant under the requested slug, which you can deactivate.
 - **No tenant mapped to the organization:** an entry without `tenantSlug` needs one, which the import normally creates. When the import is turned off, set `tenantSlug`.
+
+## Installing with no identity provider
+
+With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
+
+A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
+
+- `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
+- `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
+- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
 
 ## Values
 
@@ -363,7 +373,7 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | frontend.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | frontend.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | frontend.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| frontend.tag | string | `"9.0.2"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| frontend.tag | string | `"9.1.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | frontend.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | frontend.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | frontend.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
@@ -423,6 +433,12 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | identity.ingress.labels | object | `{}` | Additional labels on the Ingress (in addition to the standard Identity Service labels). |
 | identity.ingress.servicePort | int | `80` | Service port the Ingress targets. Defaults to 80. |
 | identity.ingress.tls | list | `[]` | TLS configuration; passed through to `spec.tls[]` verbatim. |
+| identity.localAccounts | object | (see fields below) | Local accounts, used only with `identity.oidc.provider: local`. |
+| identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install. See [Installing with no identity provider](#installing-with-no-identity-provider). |
+| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
+| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret in the release's namespace holding the first admin's password. Required with `email`. |
+| identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
+| identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
 | identity.migrations.autoCleanupSuccessfulJob | bool | `true` | Automatically clean up the successful migration hook `Job` by including **`hook-succeeded`** in `helm.sh/hook-delete-policy` (alongside `before-hook-creation`). When `true`, Helm may remove the Job after the migration succeeds (less clutter; logs are shorter-lived on the cluster). When `false`, only `before-hook-creation` is set, so the completed Job (and its Pods) remain until the next install or upgrade replaces the hook—useful for auditing or inspecting migration logs. |
 | identity.migrations.backoffLimit | int | `0` | `spec.backoffLimit` for the migration `Job` (number of retries after a failed Pod). `0` means no retries. |
 | identity.migrations.env | list | `[]` | Extra environment variables for the migration workloads only (the `db-migrate` Job, or the `init-db` init container when `runAsJob` is `false`), rendered after the service-level `env` — on duplicate names, these win. |
@@ -436,7 +452,7 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | identity.oidc.clientId | string | `""` | Client ID registered for identity at the upstream IdP. |
 | identity.oidc.defaultTenantId | string | `""` | For `entra`, `okta`, `pingfederate`, `lastwall`, and `google`: not used; each person takes their tenant from their own membership. Otherwise OPTIONAL, and NOT needed for a migration: migrated users carry their tenant on their imported principal, so tenancy resolves without this. It only stamps a fallback grouping for NET-NEW users at a grouping-less IdP (a Keycloak realm) with no principal yet, and only makes sense for a single-tenant deployment (one realm cannot default to the right one of several imported tenants). Set it to the provider tenant id the deployment's tenant mapping is keyed on. |
 | identity.oidc.issuer | string | `""` | Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup. |
-| identity.oidc.provider | string | `""` | Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override. |
+| identity.oidc.provider | string | `""` | Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override. |
 | identity.oidc.scopes | string | `""` | Space-separated OIDC scopes to request. Empty adds no chart override; Secrets or Identity Service determine the scopes. Use the scopes required by your provider configuration. |
 | identity.podAnnotations | object | `{}` | Additional annotations to add to pods |
 | identity.podLabels | object | `{}` | Additional labels to add to pods |
@@ -449,7 +465,7 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | identity.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | identity.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | identity.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| identity.tag | string | `"2.4.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| identity.tag | string | `"2.5.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | identity.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | identity.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | identity.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |

@@ -202,7 +202,7 @@ frontend:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "frontend-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "9.0.2"
+  tag: "9.1.0"
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -653,7 +653,7 @@ identity:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "identity-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "2.4.0"
+  tag: "2.5.0"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -666,7 +666,8 @@ identity:
   # provider-specific configuration at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
-    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override.
+    # -- Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`,
+    # `pingfederate`, `lastwall` or `google`. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override.
     provider: ""
     # -- Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup.
     issuer: ""
@@ -845,6 +846,22 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
+  # -- Local accounts, used only with `identity.oidc.provider: local`.
+  # @default -- (see fields below)
+  localAccounts:
+    # -- The first platform admin, created as a local account on a new install. See
+    # [Installing with no identity provider](#installing-with-no-identity-provider).
+    # @default -- (see fields below)
+    firstAdmin:
+      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
+      email: ""
+      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
+      # @default -- (see fields below)
+      passwordSecret:
+        # -- Name of the Secret.
+        name: ""
+        # -- Key in the Secret.
+        key: password
   # Ingress -- optional Kubernetes Ingress for this service.
   ingress:
     # -- Create a Kubernetes Ingress for this service. The cluster must have an Ingress controller (nginx, ALB / EKS Auto Mode, GCE, Traefik, etc.) that watches the chosen IngressClass.

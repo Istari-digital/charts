@@ -1,0 +1,121 @@
+{{- $serviceValues := .Values.identity -}}
+{{- $email := dig "localAccounts" "firstAdmin" "email" "" $serviceValues -}}
+{{- $passwordSecret := dig "localAccounts" "firstAdmin" "passwordSecret" dict $serviceValues -}}
+{{- if and $serviceValues.enabled $email }}
+{{- if not $serviceValues.migrations.runAsJob }}{{ fail "identity.localAccounts.firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
+{{- if not $passwordSecret.name }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.name is required when identity.localAccounts.firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
+{{- $name := printf "%s-local-admin-bootstrap" (include "identity.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- $mountProvisionerSecret := or .Values.provisioner.enabled .Values.provisioner.external -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name | quote }}
+  labels:
+    {{- include "identity.labels" . | nindent 4 }}
+  annotations:
+    # After the migration (5) and the identity provider migration (10), before agent registration (20).
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "15"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        {{- include "identity.labels" . | nindent 8 }}
+      annotations:
+        {{- include "istari-platform.jobPodAnnotations" dict | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "identity.fullname" . | quote }}
+      automountServiceAccountToken: false
+      {{- with $serviceValues.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with default .Values.imagePullSecrets $serviceValues.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      containers:
+      - name: local-admin-bootstrap
+        {{- with $serviceValues.containerSecurityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
+        imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        command:
+        - "/ensure-platform-admins"
+        - "-database-url-env"
+        - "ISTARI_DIGITAL_IDENTITY_SERVICE_DATABASE_URL"
+        - "-local-admin-email"
+        - {{ $email | quote }}
+        - "-password-env"
+        - "LOCAL_ADMIN_PASSWORD"
+        envFrom:
+        - configMapRef:
+            name: {{ include "identity.configmap.name" . | quote }}
+        {{- /* The provisioner Job runs after pre-install hooks, so its Secrets may not exist yet. */}}
+        {{- if $mountProvisionerSecret }}
+        - secretRef:
+            name: {{ include "provisioner.identityPlatformClientsSecretName" . | quote }}
+            optional: true
+        - secretRef:
+            name: {{ include "provisioner.identitySecretName" . | quote }}
+            optional: true
+        {{- end }}
+        {{- range $serviceValues.extraEnvConfigMaps }}
+        - configMapRef:
+            name: {{ . | quote }}
+        {{- end }}
+        {{- if $serviceValues.secretName }}
+        - secretRef:
+            name: {{ $serviceValues.secretName | quote }}
+        {{- end }}
+        {{- range $serviceValues.extraEnvSecrets }}
+        - secretRef:
+            name: {{ . | quote }}
+        {{- end }}
+        {{- $extra := list }}
+        {{- $extra = append $extra (include "identity.oidcEnv" $serviceValues | fromYamlArray) }}
+        {{- with $serviceValues.env }}{{- $extra = append $extra . }}{{- end }}
+        {{- $extra = append $extra (list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $passwordSecret.name "key" $passwordSecret.key)))) }}
+        {{- if .Values.trustedCertBundle }}{{- $extra = append $extra (include "istari-platform.trustedCertEnv" . | fromYamlArray) }}{{- end }}
+        env:
+        {{- include "istari-platform.containerEnv" (dict "service" "identity" "subservice" "local-admin-bootstrap" "containerName" "local-admin-bootstrap" "otelDefaults" false "extra" $extra) | nindent 8 }}
+        {{- if or $serviceValues.volumeMounts .Values.trustedCertBundle }}
+        volumeMounts:
+        {{- with $serviceValues.volumeMounts }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.trustedCertBundle }}
+        - name: trusted-certs
+          mountPath: /usr/lib/ssl/cert.pem
+          subPath: bundle.crt
+        {{- end }}
+        {{- end }}
+      {{- if or $serviceValues.volumes .Values.trustedCertBundle }}
+      volumes:
+      {{- with $serviceValues.volumes }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      {{- if .Values.trustedCertBundle }}
+      - name: trusted-certs
+        configMap:
+          name: {{ include "shared.trustedCerts.name" . | quote }}
+      {{- end }}
+      {{- end }}
+      {{- with $serviceValues.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $serviceValues.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $serviceValues.tolerations }}
+      tolerations:
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+{{- end }}
