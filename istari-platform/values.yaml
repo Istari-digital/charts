@@ -18,9 +18,9 @@ nameOverride: ""
 # @default -- (see fields below)
 common:
   # -- **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API
-  # gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect
-  # URIs on it. The chart fails to render with an empty value, since every platform host and URL
-  # derives from it.
+  # gateway and mcp hosts default to subdomains of it, and the identity service's redirect URI for
+  # the frontend defaults to it. The chart fails to render with an empty value, since every platform
+  # host and URL derives from it.
   mainFqdn: ""
   # -- Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the
   # default, `api.<mainFqdn>`.
@@ -664,8 +664,7 @@ identity:
   # configuration supplied through Secrets and application defaults. Nonempty fields emit explicit
   # environment variables and override same-named Secret entries; identity.env takes precedence.
   # Keep client secrets and private keys in identity.secretName or identity.extraEnvSecrets.
-  # The chart validates provider and authentication-method names; Identity Service validates
-  # provider-specific configuration at startup, including configuration supplied through Secrets.
+  # Identity Service validates these at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
     # -- Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`,
@@ -675,7 +674,7 @@ identity:
     issuer: ""
     # -- Client ID registered for identity at the upstream IdP.
     clientId: ""
-    # -- Client auth method at the IdP token endpoint (validated): `private_key_jwt` (needs `..._OIDC_PRIVATE_KEY` in the Secret), `client_secret_basic`, or `client_secret_post` (both need `..._OIDC_CLIENT_SECRET` in the Secret).
+    # -- Client auth method at the IdP token endpoint: `private_key_jwt` (needs `..._OIDC_PRIVATE_KEY` in the Secret), `client_secret_basic`, or `client_secret_post` (both need `..._OIDC_CLIENT_SECRET` in the Secret).
     clientAuthMethod: ""
     # -- Space-separated OIDC scopes to request. Empty adds no chart override; Secrets or Identity Service determine the scopes. Use the scopes required by your provider configuration.
     scopes: ""
@@ -796,7 +795,7 @@ identity:
   # -- Registers service agents, such as the Secure Connection Service, with the Identity Service on every install and upgrade, so they can authenticate with `client_credentials`. Each entry in `agents` runs one hook Job, which reads the agent's inputs from env vars in `identity.secretName` and `extraEnvSecrets`. Renders only when `identity.enabled` and `enabled` are `true` and `agents` is not empty. See [Agent registration](#agent-registration) for an example.
   # @default -- (see fields below)
   agentRegistration:
-    # -- Whether to render the agent-registration Jobs. Requires `identity.migrations.runAsJob: true`; rendering fails otherwise. Safe to leave on: an entry whose secret is not provisioned yet skips registration and leaves the release green, so the secret, not this flag, switches an agent on.
+    # -- Whether to render the agent-registration Jobs. Requires `identity.migrations.runAsJob: true`; rendering fails otherwise. An entry whose credential is missing fails its Job, and with it the install or upgrade, so add an entry only once its Secret exists.
     enabled: false
     # -- `spec.backoffLimit` for each registration Job (retries after a failed Pod).
     backoffLimit: 6
@@ -808,21 +807,21 @@ identity:
     podLabels: {}
     # -- Resources for the registration Job containers.
     resources: {}
-    # -- Extra secrets to mount (via `envFrom`) into every agent Job, in addition to `identity.secretName`. Use this to supply the secret(s) holding the agents' credential blobs and (from the istari-zitadel-configurator) their username / org id — the same pattern services use with `secretName` + `extraEnvSecrets`. Each is mounted `optional`, so a not-yet-provisioned secret leaves the release green (the CLIs no-op on the resulting empty values).
+    # -- Extra secrets to mount (via `envFrom`) into every agent Job, in addition to `identity.secretName`. Use this to supply the secret(s) holding the agents' credential blobs and (from the istari-zitadel-configurator) their username / org id — the same pattern services use with `secretName` + `extraEnvSecrets`. Each is mounted `optional`. A missing one fails the Job, whose log names the missing setting, unless all it held was an entry's `usernameEnv` variable (the agent registers with no upstream username) or the `providerTenantIdEnv` variable of an entry with `tenantSlug` (the tenant is created without its provider mapping).
     extraEnvSecrets: []
     # -- Extra environment variables applied to BOTH containers of every agent Job (the `create-tenant` init container and the `register-agent` container), rendered after the service-level `env` — on duplicate names, these win. The chart injects the downward-API building blocks (each container gets its own `CONTAINER_NAME`) but no `OTEL_*` default, since these Jobs do not initialize the OTEL SDK. Set common Job variables here; if you wire tracing yourself, an `OTEL_RESOURCE_ATTRIBUTES` referencing `$(CONTAINER_NAME)` keeps each container's correct name from the one shared list.
     env: []
     # -- Agents to register, one Job each. Each entry names an agent and the env vars holding its inputs; fields ending in `Env` take an env var name, not a value. For the Secure Connection Service, copy the example under [Agent registration](#agent-registration), which also lists every field.
     agents: []
-  # -- Hook (weight 10) that imports Zitadel organizations, people, and tenant-administrator grants, or prepares a switch from Zitadel. Imports reconcile on every install and upgrade within the management credential's organization membership scope. Missing management credentials or partial API reads can finish without a failing status; inspect logs and verify expected accounts and grants. Both operations require `identity.migrations.runAsJob: true` so the database schema exists first. The import precedes agent registration: a newly registered Secure Connection Service agent needs its `secure_connector` role from `register-agent -platform-role` or `grant-platform-role`. Use `create-tenant` if a tenant is needed before the next import.
+  # -- Hook (weight 10) that imports Zitadel organizations, people, and tenant-administrator grants, or prepares a switch from Zitadel. Imports reconcile on every install and upgrade within the management credential's organization membership scope. A missing management credential fails the import; partial API reads can finish without a failing status, so inspect logs and verify expected accounts and grants. Both operations require `identity.migrations.runAsJob: true` so the database schema exists first. The import precedes agent registration: a newly registered Secure Connection Service agent needs its `secure_connector` role from `register-agent -platform-role` or `grant-platform-role`. Use `create-tenant` if a tenant is needed before the next import.
   # @default -- (see fields below)
   idpMigration:
     # -- (bool) Unset (the default): import when the deployment stays on Zitadel, and do nothing otherwise. `true`: also required to switch to another identity provider; once the release that switches has succeeded, unset it or set `false`, because nothing records a finished switch, so the hook would rerun it on every upgrade and fail once `fromIssuer` stops resolving. `false`: never render the hook, skipping the import deliberately.
     # @default -- unset
     enabled: null
-    # -- Outgoing IdP provider to enumerate (only `zitadel` is supported today; any other value fails rendering).
+    # -- Outgoing IdP provider to enumerate. Only `zitadel` is supported; `migrate-idp` refuses any other value.
     from: zitadel
-    # -- Outgoing (Zitadel) issuer URL, reachable at pre-upgrade time. **Required to switch providers.** For the import, empty passes `$(ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_ISSUER)`, which Kubernetes expands from the Job's environment: `identity.oidc.issuer`, the Secrets the Job mounts and `identity.env`, with the same precedence as the identity Deployment. identity-service cannot start without that variable, so it is set on every working install.
+    # -- Outgoing (Zitadel) issuer URL, reachable at pre-upgrade time. **Required to switch providers.** Not used by the import, which reads identity-service's own issuer.
     fromIssuer: ""
     # -- Target provider: `zitadel` to import, or `keycloak`, `entra`, `okta`, or `pingfederate` to switch. Required for a switch. When empty, use the last provider entry in `identity.env`, then `identity.oidc.provider` when no environment override exists, then `zitadel` for the automatic import. Set the target to the provider configured for Identity Service. Helm cannot inspect Secret values or unresolved `valueFrom`/`$(VAR)` references: set `to` explicitly or disable the hook. Google and Lastwall require explicit subject mapping with the hook disabled. Prepare the destination's subject mappings or pending registrations before cutover; the hook does not discover incoming subject IDs.
     to: ""
@@ -855,12 +854,17 @@ identity:
     # [Installing with no identity provider](#installing-with-no-identity-provider).
     # @default -- (see fields below)
     firstAdmin:
-      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
+      # -- Email of the first platform admin. Under `local`, identity-service creates this person at startup when no active
+      # platform admin exists and nobody holds the email. Requires `passwordSecret.name`. To set the admin's name, tenant or
+      # whether they must change the password, set `ISTARI_DIGITAL_IDENTITY_SERVICE_FIRST_ADMIN_GIVEN_NAME`, `..._FAMILY_NAME`,
+      # `..._TENANT` or `..._MUST_CHANGE_PASSWORD` in `identity.env`.
       email: ""
-      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
+      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`. Keep it
+      # while `email` is set, since identity-service exits at startup without the password, or remove `email` once the admin
+      # has signed in.
       # @default -- (see fields below)
       passwordSecret:
-        # -- Name of the Secret.
+        # -- Name of the Secret. Required when `email` is set.
         name: ""
         # -- Key in the Secret.
         key: password

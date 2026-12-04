@@ -53,6 +53,7 @@ spec:
         {{- end }}
         image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
         imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        terminationMessagePolicy: FallbackToLogsOnError
         ports:
         - containerPort: 8000
           name: "http"
@@ -118,6 +119,7 @@ spec:
         stale same-named key in secretName (envFrom applies the Secret after the ConfigMap). Placed
         before identity.env so a user override still wins last. */}}
         {{- $extra = append $extra (include "identity.oidcEnv" $serviceValues | fromYamlArray) }}
+        {{- $extra = append $extra (include "identity.firstAdminEnv" . | fromYamlArray) }}
         {{- with $serviceValues.env }}{{- $extra = append $extra . }}{{- end }}
         {{- if .Values.trustedCertBundle }}{{- $extra = append $extra (include "istari-platform.trustedCertEnv" . | fromYamlArray) }}{{- end }}
         env:
@@ -142,6 +144,7 @@ spec:
         {{- end }}
         image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
         imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        terminationMessagePolicy: FallbackToLogsOnError
         command:
         - "/migrate"
         {{- with $migrationResources }}

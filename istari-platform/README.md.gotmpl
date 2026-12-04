@@ -38,7 +38,7 @@ A default install deploys the identity service, the API Gateway and the provisio
 The chart supplies the rest of what a default install needs:
 
 - The identity service's database migration and, on a Zitadel install, the import of Zitadel's organizations, people and tenant administrator grants into the identity service, each as a Helm hook Job. The import requires `identity.migrations.runAsJob: true`, the default.
-- The identity service's CORS allowlist, `https://<mainFqdn>`. To allow other origins, set `ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOWED_ORIGINS`, a comma-separated list, in `identity.env` or in the Secret named by `identity.secretName`. It replaces the chart's value, so include `https://<mainFqdn>`.
+- The frontend's URL, `https://<mainFqdn>`, which the identity service allows as its CORS origin. To allow other origins, set `ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOWED_ORIGINS`, a comma-separated list, in `identity.env` or in the Secret named by `identity.secretName`. It replaces the default, so include `https://<mainFqdn>`.
 - Through the [provisioner](#provisioner), the registry service's and MCP's client credentials and the identity service's signing and encryption keys.
 
 ### Customer identity providers
@@ -51,7 +51,7 @@ With `identity.oidc.provider` set to any value other than `zitadel`, stop mounti
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
-Zitadel imports reconcile on every install and upgrade unless disabled. Inspect import logs and verify the resulting accounts: missing management credentials or partial API reads can finish without a failing exit status.
+Zitadel imports reconcile on every install and upgrade unless disabled. A missing management credential fails the import. Inspect import logs and verify the resulting accounts: partial API reads can finish without a failing exit status.
 
 ### Turning the identity service off
 
@@ -73,6 +73,13 @@ Leave `identity.oidc.provider` unset or `zitadel`: with any other provider, regi
 These values keep identity-service off on an install that never enabled it; turning it off after it has been on hasn't been tested.
 
 On an install that sets `trustedCertBundle`, turning the identity service off after it has run turns the `<fullname>-shared-trusted-certs` ConfigMap from a Helm hook into an ordinary release resource, unless the registry service's or the Secure Connection Service's migrations run as Jobs. Helm refuses to adopt the existing ConfigMap (`invalid ownership metadata`), so delete it before the upgrade, or upgrade with `--take-ownership` (Helm 3.17 or later). The same applies to `<fullname>-identity-envvars` when `identity.migrations.runAsJob` changes from `true` to `false`.
+
+### Upgrading to this chart version
+
+- This chart version needs the identity-service image it ships with, the default `identity.tag`. If you pin `identity.tag`, raise it with the chart: an older identity-service does not start with the settings this chart gives it.
+- identity-service checks the identity settings the chart used to check while rendering, such as `identity.oidc.provider`, and when one is wrong it does not start. Its log lists every problem, and `kubectl describe pod` shows the end of that log.
+- An agent-registration entry whose credential is missing fails its Job, and the install or upgrade with it, instead of skipping registration. So does the Zitadel import when its management credential is missing. Remove the entry, or set `identity.idpMigration.enabled: false`, until the credential exists.
+- The Zitadel import no longer receives `identity.idpMigration.fromIssuer`, which now applies only to a switch to another provider. `migrate-idp` reads Zitadel's issuer and API base URL from `ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_ISSUER` and `ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_API_BASE_URL`, the variables identity-service itself reads.
 
 ## API Gateway
 
@@ -109,9 +116,9 @@ helm upgrade --reuse-values --set provisioner.rerunToken=$(date +%s) <release> <
 
 A changed token is itself an input, so this renames the Job and reruns it. The value is arbitrary; only a change from the previous value matters.
 
-When enabled, the provisioner registers a fixed set of clients — registry, frontend, and MCP. The OIDC redirect URIs are derived from `common.mainFqdn`: the frontend at `https://<mainFqdn>` and MCP at `https://mcp.<mainFqdn>/auth/callback` (override the MCP host with `common.mcpFqdnOverride`). To use additional, or entirely different, redirect URIs, set them on the identity service directly via its environment — `ISTARI_DIGITAL_IDENTITY_SERVICE_FRONTEND_REDIRECT_URIS` / `..._MCP_REDIRECT_URIS` — which the identity service reads in preference to the provisioner-supplied defaults.
+When enabled, the provisioner registers a fixed set of clients — registry, frontend, and MCP. The OIDC redirect URIs default from `common.mainFqdn`: the frontend at `https://<mainFqdn>` and MCP at `https://mcp.<mainFqdn>/auth/callback` (override the MCP host with `common.mcpFqdnOverride`). To use additional, or entirely different, redirect URIs, set them on the identity service directly via its environment — `ISTARI_DIGITAL_IDENTITY_SERVICE_FRONTEND_REDIRECT_URIS` / `..._MCP_REDIRECT_URIS` — which replace those defaults.
 
-Only the values the provisioner actually generates come from its Secrets — the registry's private key, the MCP client secret, the registry public key the identity service reads, and the identity service's own token signing key and token encryption key. The remaining deployment-specific identity config (the API gateway URL each service reads and the redirect allowlists the identity service registers) is chart-derived and rendered into the services' own ConfigMaps, ahead of the provisioner Secret and any user-supplied source in `envFrom`, so user overrides still win. The frontend's and MCP's OIDC authority is not emitted as its own variable: both derive it from the API gateway URL the chart already provides, which is always present when identity is enabled. The fixed OIDC client ids are service-level defaults, not chart-injected. The frontend has nothing generated, so it does not mount a provisioner Secret at all.
+Only the values the provisioner actually generates come from its Secrets — the registry's private key, the MCP client secret, the registry public key the identity service reads, and the identity service's own token signing key and token encryption key. The remaining deployment-specific identity config (the API gateway, frontend and MCP URLs each service reads, from which the identity service derives its redirect allowlists) is chart-derived and rendered into the services' own ConfigMaps, ahead of the provisioner Secret and any user-supplied source in `envFrom`, so user overrides still win. The frontend's and MCP's OIDC authority is not emitted as its own variable: both derive it from the API gateway URL the chart already provides, which is always present when identity is enabled. The fixed OIDC client ids are service-level defaults, not chart-injected. The frontend has nothing generated, so it does not mount a provisioner Secret at all.
 
 The identity service's keys come from their own Secret, `<fullname>-identity-keys`, as `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGNING_KEY_ID`, `..._SIGNING_KEY_B64` and `..._TOKEN_ENCRYPTION_KEY_B64`. The same names set in `identity.secretName` override them. The legacy `..._SIGNING_KEY` and `..._TOKEN_ENCRYPTION_KEY` override both, so an installation that sets them keeps its keys; remove them to move to the generated or new-name keys (set `SIGNING_KEY_ID` and `SIGNING_KEY_B64` together). After changing a key in an existing Secret, run `kubectl rollout restart deployment/<fullname>-identity`. If the provisioner's Terraform state is lost, it generates new keys and everyone signs in again.
 
@@ -176,7 +183,7 @@ identity:
 | `displayName` | No | Agent display name. |
 | `platformRoles` | No | Platform roles, such as `[secure_connector]`, to grant the agent (if active) and other active agents in its tenant with the same username. |
 
-When an env var an entry names is empty or unset, the Job skips that step instead of failing, so the release stays green before the secret exists; an entry with `tenantSlug` still creates its empty tenant. The exception: an entry without `tenantSlug` fails when its `providerTenantIdEnv` value is empty or unset.
+`register-agent` and `create-tenant` check each entry. A missing credential, a blank field, or `providerName` without `providerTenantIdEnv` fails the entry's Job, and with it the install or upgrade; the Job's log names the problem. Create the Secrets an entry reads before adding it. Two cases do not fail the Job. When the variable `usernameEnv` names is empty or unset, the agent registers with no upstream username. When an entry sets `tenantSlug` and the variable `providerTenantIdEnv` names is empty or unset, the Job creates the tenant and skips its provider mapping.
 
 The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, security contexts and image pull secrets.
 
@@ -189,11 +196,11 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 
 With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
 
-A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
+A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
 
-- `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
+- `identity.oidc.provider: local`. Set it here rather than in `identity.env`.
 - `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
-- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
+- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. identity-service creates this person as the first platform admin when it starts, with the password in that Secret, which must exist in the release's namespace before `helm install`.
 - `secureConnection.identityRouter.enabled: true`, when `secureConnection.enabled` is `true`.
 
 {{ template "chart.valuesSection" . }}

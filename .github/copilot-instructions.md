@@ -43,7 +43,13 @@ instructions (`AGENTS.md`) within repository instructions, so anything here that
   the pairing is correct there. Do flag a drive-by retrofit of one of them.
 - A new `values.yaml` key with no `# --` comment above it — it renders as an
   undocumented row in the generated README.
-- A values combination that can produce a broken release without a render-time `fail`.
+- A values combination that can produce a broken release without a render-time `fail`, among
+  the values the chart's templates consume to decide what renders and how it is wired.
+- A render-time check that repeats identity-service's own validation of a setting it reads
+  (presence, format, allowed values, combinations), or a template that computes a setting
+  identity-service defaults itself. Under `AGENTS.md`'s "Where validation lives", identity-service
+  and the commands its Jobs run own those checks, and the chart passes the values through. Not
+  this: a check the templates need, such as which hook Job renders or a label value's format.
 - A render-time check, or a README note, that a pinned image `*.tag` is new enough for a
   feature. Customers run the default tags; bumping the default in the same PR is the whole fix.
 - README or `values.yaml` text written for the chart's developers rather than the people who
