@@ -189,11 +189,11 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 
 With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
 
-A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
+A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
 
 - `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
 - `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
-- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
+- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. identity-service creates this person as the first platform admin when it starts, with the password in that Secret, which must exist in the release's namespace before `helm install`.
 - `secureConnection.identityRouter.enabled: true`, when `secureConnection.enabled` is `true`.
 
 ## Values
@@ -440,10 +440,10 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | identity.ingress.tls | list | `[]` | TLS configuration; passed through to `spec.tls[]` verbatim. |
 | identity.localAccounts | object | (see fields below) | Local accounts, used only with `identity.oidc.provider: local`. |
 | identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install. See [Installing with no identity provider](#installing-with-no-identity-provider). |
-| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
+| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, identity-service creates this person at startup when no active platform admin exists and nobody holds the email. Requires `passwordSecret.name`. To set the admin's name, tenant or whether they must change the password, set `ISTARI_DIGITAL_IDENTITY_SERVICE_FIRST_ADMIN_GIVEN_NAME`, `..._FAMILY_NAME`, `..._TENANT` or `..._MUST_CHANGE_PASSWORD` in `identity.env`. |
 | identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret in the release's namespace holding the first admin's password. Required with `email`. |
 | identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
-| identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
+| identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. Required when `email` is set. |
 | identity.migrations.autoCleanupSuccessfulJob | bool | `true` | Automatically clean up the successful migration hook `Job` by including **`hook-succeeded`** in `helm.sh/hook-delete-policy` (alongside `before-hook-creation`). When `true`, Helm may remove the Job after the migration succeeds (less clutter; logs are shorter-lived on the cluster). When `false`, only `before-hook-creation` is set, so the completed Job (and its Pods) remain until the next install or upgrade replaces the hook—useful for auditing or inspecting migration logs. |
 | identity.migrations.backoffLimit | int | `0` | `spec.backoffLimit` for the migration `Job` (number of retries after a failed Pod). `0` means no retries. |
 | identity.migrations.env | list | `[]` | Extra environment variables for the migration workloads only (the `db-migrate` Job, or the `init-db` init container when `runAsJob` is `false`), rendered after the service-level `env` — on duplicate names, these win. |

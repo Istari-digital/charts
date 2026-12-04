@@ -41,3 +41,23 @@ every bad one.
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+
+{{/*
+The first admin's email and password as env entries, none unless email is set. Takes the root context. The
+secretKeyRef is optional so that identity-service, not the kubelet, reports a missing Secret.
+*/}}
+{{- define "identity.firstAdminEnv" -}}
+{{- $email := dig "localAccounts" "firstAdmin" "email" "" .Values.identity -}}
+{{- if $email }}
+{{- $passwordSecret := dig "localAccounts" "firstAdmin" "passwordSecret" dict .Values.identity -}}
+{{- $secretName := required "identity.localAccounts.firstAdmin.passwordSecret.name is required when identity.localAccounts.firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" $passwordSecret.name }}
+- name: ISTARI_DIGITAL_IDENTITY_SERVICE_FIRST_ADMIN_EMAIL
+  value: {{ $email | quote }}
+- name: ISTARI_DIGITAL_IDENTITY_SERVICE_FIRST_ADMIN_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secretName | quote }}
+      key: {{ $passwordSecret.key | quote }}
+      optional: true
+{{- end }}
+{{- end }}

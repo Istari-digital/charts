@@ -854,12 +854,15 @@ identity:
     # [Installing with no identity provider](#installing-with-no-identity-provider).
     # @default -- (see fields below)
     firstAdmin:
-      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
+      # -- Email of the first platform admin. Under `local`, identity-service creates this person at startup when no active
+      # platform admin exists and nobody holds the email. Requires `passwordSecret.name`. To set the admin's name, tenant or
+      # whether they must change the password, set `ISTARI_DIGITAL_IDENTITY_SERVICE_FIRST_ADMIN_GIVEN_NAME`, `..._FAMILY_NAME`,
+      # `..._TENANT` or `..._MUST_CHANGE_PASSWORD` in `identity.env`.
       email: ""
       # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
       # @default -- (see fields below)
       passwordSecret:
-        # -- Name of the Secret.
+        # -- Name of the Secret. Required when `email` is set.
         name: ""
         # -- Key in the Secret.
         key: password
