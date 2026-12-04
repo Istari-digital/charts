@@ -193,6 +193,67 @@ fileservice:
     # -- `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only.
     gateways: []
 
+# Default values for the embedder, which turns on semantic search in the registry.
+embedder:
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, restart the registry pods so the registry creates its search table (with `fileservice.migrations.runAsJob: true`, run `helm upgrade` instead). After the first enable, existing files are indexed in the background, so results fill in over time.
+  enabled: false
+  # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
+  replicaCount: 1
+  # -- Model threads per replica. Keep equal to the CPU request.
+  threads: 2
+  # -- Additional labels to add to all of this service's resources
+  commonLabels: {}
+  # -- Additional annotations to apply to the service
+  serviceAnnotations: {}
+  # -- Additional annotations to add to the deployment
+  deploymentAnnotations: {}
+  # -- Additional annotations to add to pods
+  podAnnotations: {}
+  # -- Additional labels to add to pods
+  podLabels: {}
+  # -- Pod security context
+  podSecurityContext:
+    fsGroup: 65532
+  # -- Primary container's security context
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+    readOnlyRootFilesystem: false
+    runAsNonRoot: true
+    runAsUser: 65532
+  # -- Extra environment variables for the embedder container
+  env: []
+  # -- Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request.
+  resources:
+    requests:
+      cpu: "2"
+      memory: 2Gi
+    limits:
+      memory: 2Gi
+  networkPolicy:
+    # -- Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. NetworkPolicies are additive: any other policy that selects the embedder pods and allows ingress also lets that traffic in, so check that none does.
+    enabled: true
+    # -- Extra `spec.ingress[]` rules. This policy allows nothing else in, so add a rule here for anything else that must reach the embedder pods, such as a metrics scraper reading a service-mesh sidecar. Other NetworkPolicies that select the embedder pods can still allow more; this chart does not restrict them.
+    extraIngress: []
+    # - from:
+    #   - namespaceSelector:
+    #       matchLabels:
+    #         kubernetes.io/metadata.name: monitoring
+    #     podSelector:
+    #       matchLabels:
+    #         app.kubernetes.io/name: prometheus
+    #   ports:
+    #   - protocol: TCP
+    #     port: 15020
+  # -- Tolerations
+  tolerations: []
+  # -- Node selector
+  nodeSelector: {}
+  # -- Affinity
+  affinity: {}
+
 # Default values for Frontend.
 frontend:
   # -- Enable / Disable the whole deployment
