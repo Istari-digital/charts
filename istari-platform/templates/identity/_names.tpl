@@ -49,12 +49,8 @@ its suffix is cut and given a hash of the whole name. Call with {"root": $, "suf
 {{- end }}
 
 {{/*
-Name of the first-admin bootstrap Job, ServiceAccount, Role and RoleBinding.
+Name of the first-admin bootstrap Job.
 */}}
 {{- define "identity.firstAdmin.bootstrapName" -}}
 {{ include "identity.suffixedName" (dict "root" . "suffix" "-local-admin-bootstrap") }}
-{{- end }}
-
-{{- define "identity.firstAdmin.passwordSecretName" -}}
-{{ include "identity.suffixedName" (dict "root" . "suffix" "-local-admin-password") }}
 {{- end }}
