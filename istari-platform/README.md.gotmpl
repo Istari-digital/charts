@@ -32,8 +32,7 @@ A default install deploys the identity service, the API Gateway and the provisio
 
 - A Secret named by `identity.secretName` (default `istari-identity`) holding the identity service's PostgreSQL connection string as `ISTARI_DIGITAL_IDENTITY_SERVICE_DATABASE_URL`.
 - On a Zitadel-backed install, the Zitadel configurator's Secret. Zitadel-backed installs must add `zitadel-identity-service-env` to `identity.extraEnvSecrets` (the default is `[]`). Run the configurator with `configurator.identity_service_base_url` set to `https://<your-api-host>/identity`, or sign-in through the identity service fails.
-- `identity.oidc.provider`, which the chart requires: `zitadel` on a Zitadel-backed install, `local` for local accounts, or the provider you use. Before 8.1.0 an empty provider meant Zitadel, so set it in the upgrade's values.
-- On an install whose identity provider is not Zitadel, leave `identity.extraEnvSecrets` at its default `[]` or list your own Secrets, because every listed Secret must exist for the identity service's pods to start.
+- On an install whose identity provider is not Zitadel, set `identity.oidc.provider` (or `identity.idpMigration.enabled: false`) so the Zitadel import does not run, and leave `identity.extraEnvSecrets` at its default `[]` or list your own Secrets, because every listed Secret must exist for the identity service's pods to start.
 - DNS and TLS for the API Gateway's host, `api.<mainFqdn>` unless overridden (see [API Gateway](#api-gateway)).
 
 The chart supplies the rest of what a default install needs:
@@ -46,7 +45,7 @@ The chart supplies the rest of what a default install needs:
 
 Okta, Google, and Lastwall integrations are **Preview**, not generally available.
 
-Set `identity.oidc.provider` to one of `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`, or to `local` to use local accounts instead (see [Installing with no identity provider](#installing-with-no-identity-provider)). The chart refuses to render without it. Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
+Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. To use local accounts instead, set it to `local` (see [Installing with no identity provider](#installing-with-no-identity-provider)). Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
@@ -219,7 +218,7 @@ With `local`, set each of these:
 - `identity.migrations.runAsJob: true`, so the database schema exists before the hook creates the admin.
 - `identity.trustedProxies`, because identity-service does not start without it. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
 
-An `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER` or `ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER` entry in `identity.env` overrides `identity.oidc.provider` only as a literal value, and the chart then sets both names to it. The chart refuses to render with one set through `valueFrom` or a `$(VAR)` reference or with no value, with both set to different values, or with either in `identity.migrations.env` or `identity.agentRegistration.env`.
+The chart reads the provider only from `identity.oidc.provider`, so set `local` there rather than in `identity.env`.
 
 Set `identity.localAccounts.firstAdmin.email` on a new install: the hook creates that person as the first platform admin. Without an active platform admin, identity-service warns at startup.
 

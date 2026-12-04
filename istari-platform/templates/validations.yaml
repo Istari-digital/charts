@@ -14,38 +14,6 @@ A value carrying a scheme or path (a common migration mistake) would render e.g.
 {{- fail (printf "common.%s must be a scheme-less host (e.g. `api.example.com`), not a URL or path — got %q. Drop the scheme and any trailing path; the chart adds `https://` where it emits a URL." $key $val) }}
 {{- end }}
 {{- end }}
-{{- /* The provider checks below see only identity.oidc.provider and a literal identity.env value, so
-refuse a provider set anywhere else: identity-service and its Jobs then run the provider they check. */ -}}
-{{- if .Values.identity.enabled }}
-{{- $providerNames := list "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" "ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER" }}
-{{- range $key := list "migrations" "agentRegistration" }}
-{{- range (index $.Values.identity $key).env }}
-{{- if has (toString .name) $providerNames }}
-{{- fail (printf "identity.%s.env sets %s, which identity-service itself would not run: remove it and set the provider in identity.oidc.provider (or identity.env), so identity-service and every workload run the same one" $key .name) }}
-{{- end }}
-{{- end }}
-{{- end }}
-{{- $providerEntries := dict }}
-{{- range .Values.identity.env }}
-{{- if has (toString .name) $providerNames }}{{- $_ := set $providerEntries (toString .name) . }}{{- end }}
-{{- end }}
-{{- range $name, $entry := $providerEntries }}
-{{- if or $entry.valueFrom (not $entry.value) (contains "$(" (toString $entry.value)) }}
-{{- fail (printf "identity.env sets %s without a literal value (through valueFrom, a $(VAR) reference, or no value), which the chart cannot read: give it a literal provider value, or remove it and set identity.oidc.provider" $name) }}
-{{- end }}
-{{- end }}
-{{- if and (eq (len $providerEntries) 2) (ne (toString (index $providerEntries (index $providerNames 0)).value) (toString (index $providerEntries (index $providerNames 1)).value)) }}
-{{- fail "identity.env sets ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER and ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER to different values: the chart sets both to the provider, so set one of them, or identity.oidc.provider" }}
-{{- end }}
-{{- end }}
-{{- $provider := include "istari-platform.identityProvider" . }}
-{{- $providers := splitList " " (include "identity.providers" .) }}
-{{- if and .Values.identity.enabled (not $provider) }}
-{{- fail "identity.oidc.provider is required: set local for local accounts, or the identity provider this install uses (zitadel on a Zitadel install)" }}
-{{- end }}
-{{- if and $provider (not (has $provider $providers)) }}
-{{- fail (printf "identity.oidc.provider must be one of %s, got %q" (join ", " $providers) $provider) }}
-{{- end }}
 {{- /* Provisioner images before 0.4.0 never write the identity-keys Secret identity mounts. Only a
 full semver tag is checked; <0.4.0-0 also rejects older prereleases. */ -}}
 {{- $provisionerTag := toString .Values.provisioner.tag }}

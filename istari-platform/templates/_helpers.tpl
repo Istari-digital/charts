@@ -319,11 +319,10 @@ ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include 
 {{- end }}
 
 {{/*
-The provider identity-service runs: identity.oidc.provider, or an identity.env override
-of it; see "identity.provider".
+The sign-in provider set in identity.oidc.provider; empty when unset.
 */}}
 {{- define "istari-platform.identityProvider" -}}
-{{- include "identity.provider" .Values.identity -}}
+{{- .Values.identity.oidc.provider -}}
 {{- end }}
 
 {{/*
