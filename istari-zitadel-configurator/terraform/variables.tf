@@ -165,6 +165,12 @@ variable "zitadel_insecure" {
   default     = false
 }
 
+variable "zitadel_internal_url" {
+  type        = string
+  description = "In-cluster base URL used by services to reach Zitadel"
+  default     = ""
+}
+
 variable "zitadel_port" {
   type        = number
   description = "Port for the ZITADEL instance"

@@ -127,6 +127,8 @@ configurator:
 
   # -- Ziatdel domain
   zitadel_domain: "zitadel.domain.com"
+  # -- In-cluster base URL used by services to reach Zitadel. Leave empty to use the public address
+  zitadel_internal_url: ""
   # -- Ziatdel port
   zitadel_port: 443
   # -- Whether to connect to Ziatdel over insecure channel
