@@ -183,15 +183,15 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 
 ## Installing with no identity provider
 
-With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
+With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. Local accounts need identity-service 2.5.0 or later, this chart's default `identity.tag`. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
 
-A `local` install sets these values, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
+A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
 
 - `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
-- `identity.trustedProxies`: the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
+- `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
 - `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
 
-Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` to their addresses and add them to `identity.trustedProxies`, so identity-service sees each person's address rather than one shared address. If `identity.trustedProxies` includes the pod network, set `identity.networkPolicy.enabled: true` so that only this release's pods can reach identity-service; the policy needs a CNI that enforces NetworkPolicy.
+Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` to their addresses and add them to `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES`, so identity-service sees each person's address rather than one shared address. If `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` includes the pod network, set `identity.networkPolicy.enabled: true` so that only this release's pods can reach identity-service; the policy needs a CNI that enforces NetworkPolicy.
 
 ## Values
 
@@ -454,7 +454,7 @@ Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` t
 | identity.migrations.podLabels | object | `{}` | Extra labels for the migration Job Pod template only (in addition to the standard Identity Service labels). |
 | identity.migrations.resources | object | `{"limits":{"cpu":"500m","memory":"1Gi"},"requests":{"cpu":"500m","memory":"1Gi"}}` | Resources for migration containers, used by both the Deployment `initContainer` and the Helm hook `Job`. |
 | identity.migrations.runAsJob | bool | `true` | Run database migrations as a Helm `pre-install` / `pre-upgrade` Job instead of a Deployment `initContainer`. When `true`, a `Job` runs `/migrate` once per release before the Identity Service Deployment rolls out; the Identity Service `ServiceAccount` and env `ConfigMap` are annotated with the same hooks so they exist before the Job runs. When `false`, migrations run in an `initContainer` on each Identity Service Pod before the main container starts (legacy behavior). |
-| identity.networkPolicy | object | (see fields below) | A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`. Turn it on when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy. |
+| identity.networkPolicy | object | (see fields below) | A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`. Turn it on when `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env` includes the pod network. Requires a CNI that enforces NetworkPolicy. |
 | identity.networkPolicy.enabled | bool | `false` | Create the NetworkPolicy. |
 | identity.networkPolicy.extraIngress | list | `[]` | Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service. |
 | identity.nodeSelector | object | `{}` | Node selector |
@@ -478,7 +478,6 @@ Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` t
 | identity.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
 | identity.tag | string | `"2.5.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | identity.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
-| identity.trustedProxies | list | `[]` | IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in limit. Required with `local`; see [Installing with no identity provider](#installing-with-no-identity-provider). |
 | identity.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | identity.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
 | identity.virtualService.gateways | list | `[]` | `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only. |

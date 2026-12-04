@@ -846,11 +846,9 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
-  # -- IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in
-  # limit. Required with `local`; see [Installing with no identity provider](#installing-with-no-identity-provider).
-  trustedProxies: []
   # -- A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`.
-  # Turn it on when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy.
+  # Turn it on when `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env` includes the pod network. Requires a CNI that
+  # enforces NetworkPolicy.
   # @default -- (see fields below)
   networkPolicy:
     # -- Create the NetworkPolicy.
