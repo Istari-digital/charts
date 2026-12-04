@@ -95,6 +95,7 @@ spec:
         {{- end }}
         image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
         imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        terminationMessagePolicy: FallbackToLogsOnError
         command:
         - "/create-tenant"
         # All inputs are read from env vars provided by envFrom below (the CLI's
@@ -163,6 +164,7 @@ spec:
         {{- end }}
         image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
         imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        terminationMessagePolicy: FallbackToLogsOnError
         command:
         - "/register-agent"
         # Inputs come from env vars (envFrom below); the CLI's -*-env flags read

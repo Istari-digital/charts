@@ -53,6 +53,7 @@ spec:
         {{- end }}
         image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
         imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        terminationMessagePolicy: FallbackToLogsOnError
         ports:
         - containerPort: 8000
           name: "http"
@@ -142,6 +143,7 @@ spec:
         {{- end }}
         image: {{ printf "%s/%s:%s" $serviceValues.registry $serviceValues.image $serviceValues.tag | quote }}
         imagePullPolicy: {{ $serviceValues.imagePullPolicy | quote }}
+        terminationMessagePolicy: FallbackToLogsOnError
         command:
         - "/migrate"
         {{- with $migrationResources }}
