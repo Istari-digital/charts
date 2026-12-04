@@ -850,6 +850,14 @@ identity:
   # -- IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in
   # limit. Required with `local`; see [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
   trustedProxies: []
+  # -- A NetworkPolicy that admits traffic to identity-service only from this release's pods and `extraIngress`. Turn it on
+  # when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy.
+  # @default -- (see fields below)
+  networkPolicy:
+    # -- Create the NetworkPolicy.
+    enabled: false
+    # -- Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service.
+    extraIngress: []
   # -- Local account settings and the first platform admin, used only with `identity.oidc.provider: local`. Unset keeps
   # identity-service's own default.
   # @default -- (see fields below)
@@ -1183,6 +1191,9 @@ apiGateway:
   tag: "2.11.7"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
+  # -- IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load
+  # balancer, whose `X-Forwarded-For` it keeps. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
+  trustedProxies: []
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
   # -- Names of Kubernetes Secrets whose keys become environment variables in the proxy container. Not needed for a standard deployment. (Unlike the other services, the API Gateway has no separate `secretName` — this list is the only Secret mechanism.)

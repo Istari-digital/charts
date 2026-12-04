@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 8.1.0](https://img.shields.io/badge/Version-8.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 12.x.x](https://img.shields.io/badge/AppVersion-12.x.x-informational?style=flat-square)
+![Version: 8.4.0](https://img.shields.io/badge/Version-8.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 12.x.x](https://img.shields.io/badge/AppVersion-12.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -85,7 +85,7 @@ MCP consumes the gateway as a client; the gateway does not serve MCP requests. N
 > [!IMPORTANT]
 > `apiGateway.enabled` controls API routing. `identity.clientIntegration.enabled` controls whether the registry service, frontend, and MCP authenticate through Identity Service. These settings are independent; the chart configures the services automatically when the gateway is enabled.
 
-Routes for the platform's services are managed by the chart and always present, with no configuration needed. Additional prefixes for in-cluster services the chart does not deploy can be attached via `apiGateway.extraRoutes`. The API Gateway is on by default and required when the identity service is enabled.
+Routes for the platform's services are managed by the chart and always present, with no configuration needed. Additional prefixes for in-cluster services the chart does not deploy can be attached via `apiGateway.extraRoutes`. The API Gateway is on by default and required when the identity service is enabled. With `identity.clientIntegration.enabled: true` and the API Gateway off, the registry service, frontend and MCP do not start.
 
 Expose it the same way as the registry service: point your external load balancer or existing ingress controller at the API Gateway's `kind: Service` on port 80, terminating TLS there (the API Gateway itself serves plain HTTP and requires no Istio). The chart can also create a Kubernetes Ingress (`apiGateway.ingress`) or Istio VirtualService (`apiGateway.virtualService`) for you. Optional per-request tracing lights up automatically when the bundled Jaeger is enabled (`jaeger.enabled`); see `apiGateway.tracing.enabled`.
 
@@ -121,7 +121,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-8.1.0.tgz
+CHART=istari-platform-8.4.0.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -320,15 +320,14 @@ They match `configurator.tos_link` and `configurator.privacy_link` in istari-zit
 
 ### Client addresses and the sign-in limit
 
-identity-service limits sign-in attempts per client address (`identity.localAccounts.signInRateLimit`). Unless it can see each person's address, everyone shares that one limit. Under `local`, identity-service does not start without `identity.trustedProxies`, the proxies whose `X-Forwarded-For` it trusts to find each client's address. Set it before installing:
+identity-service limits sign-in attempts per client address (`identity.localAccounts.signInRateLimit`). Unless it can see each person's address, everyone shares that one limit. Under `local`, identity-service does not start without `identity.trustedProxies`. Set these before installing:
 
-- Behind the chart's API gateway, to the API gateway pods' addresses. Pod addresses change, so this is usually the pod network's range.
-- When clients connect to identity-service directly rather than through a proxy, to `127.0.0.1`.
-- With an Istio sidecar in front of identity-service, include `127.0.0.6`, the address the sidecar connects from, or every client shares one sign-in limit per replica.
+- `apiGateway.trustedProxies` to the CIDR ranges of the ingress controller and load balancer in front of the API gateway.
+- `identity.trustedProxies` to the same ranges plus the API gateway pods' addresses. Pod addresses change, so this is usually the pod network's range. When clients connect to identity-service directly rather than through a proxy, use `127.0.0.1`. With an Istio sidecar in front of identity-service, include `127.0.0.6`, the address the sidecar connects from, or every client shares one sign-in limit per replica.
 
-The API gateway sends identity-service the address each request came from. When an ingress controller or load balancer sits in front of the gateway, that is the same address for everyone, so everyone shares one sign-in limit and one client can make sign-in fail with HTTP 429 for everyone.
+For requests from `apiGateway.trustedProxies`, the gateway keeps their `X-Forwarded-For` and appends the connecting proxy's address. For any other request, or when the list is empty, it sends identity-service the address the request came from. Behind a load balancer that is the same address for everyone, so everyone shares one sign-in limit and one client can make sign-in fail with HTTP 429 for everyone.
 
-Trusting the pod network lets any pod that can reach identity-service claim a false client address, slip past the per-address sign-in limit, and lock any person's password after `signInDisableAfter` failures.
+If `identity.trustedProxies` includes the pod network, set `identity.networkPolicy.enabled: true`. Otherwise any pod that can reach identity-service counts as a proxy, so it can send a false client address on every request, slip past the per-address sign-in limit, and lock any person's password after `signInDisableAfter` failures. The policy admits only this release's own pods: the API gateway and the services that call identity-service directly. It needs a CNI that enforces NetworkPolicy, and it is off by default so it cannot cut off clients on a cluster you have not checked. Add your metrics scraper to `identity.networkPolicy.extraIngress`, and the ingress controller or Istio ingress gateway when you use `identity.ingress` or `identity.virtualService`.
 
 If you expose identity-service through `identity.ingress` or `identity.virtualService`, set `identity.trustedProxies` to the proxies on that path. Left empty there, a client can claim any address.
 
@@ -486,6 +485,7 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | apiGateway.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | apiGateway.topologySpreadConstraints | list/null | `null` (chart-managed soft spread across nodes) | Topology spread constraints for API Gateway pods. Leave unset (`null`) for the chart default: a soft preference (`whenUnsatisfiable: ScheduleAnyway`) to spread replicas across nodes, so one node failure doesn't take every API Gateway pod down while clusters with a single node still schedule normally. Set `[]` to disable, or supply your own list — entries must include their own `labelSelector`. |
 | apiGateway.tracing.enabled | bool/null | `null` (automatic: follows `jaeger.enabled`) | Whether the API Gateway records a trace for each request it proxies. Leave unset (`null`) for automatic behavior: tracing turns on when `jaeger.enabled` is true and stays off otherwise — no other configuration is needed. Set `false` to keep tracing off even with Jaeger deployed, or `true` (advanced) to export traces to your own OpenTelemetry collector, which also requires providing `OTEL_EXPORTER_OTLP_ENDPOINT` — via `apiGateway.env`, a ConfigMap in `apiGateway.extraEnvConfigMaps`, or a Secret in `apiGateway.extraEnvSecrets`. If you rely on a ConfigMap or Secret, make sure it actually contains `OTEL_EXPORTER_OTLP_ENDPOINT`: the chart cannot inspect their contents, and without the variable traces are silently dropped. The chart exports over gRPC by default; a collector that only accepts OTLP/HTTP additionally needs `OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf` in `apiGateway.env`. |
+| apiGateway.trustedProxies | list | `[]` | IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load balancer, whose `X-Forwarded-For` it keeps. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit). |
 | apiGateway.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | apiGateway.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
 | apiGateway.virtualService.gateways | list | `[]` | `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only. |
@@ -710,6 +710,9 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.migrations.podLabels | object | `{}` | Extra labels for the migration Job Pod template only (in addition to the standard Identity Service labels). |
 | identity.migrations.resources | object | `{"limits":{"cpu":"500m","memory":"1Gi"},"requests":{"cpu":"500m","memory":"1Gi"}}` | Resources for migration containers, used by both the Deployment `initContainer` and the Helm hook `Job`. |
 | identity.migrations.runAsJob | bool | `true` | Run database migrations as a Helm `pre-install` / `pre-upgrade` Job instead of a Deployment `initContainer`. When `true`, a `Job` runs `/migrate` once per release before the Identity Service Deployment rolls out; the Identity Service `ServiceAccount` and env `ConfigMap` are annotated with the same hooks so they exist before the Job runs. When `false`, migrations run in an `initContainer` on each Identity Service Pod before the main container starts (legacy behavior). |
+| identity.networkPolicy | object | (see fields below) | A NetworkPolicy that admits traffic to identity-service only from this release's pods and `extraIngress`. Turn it on when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy. |
+| identity.networkPolicy.enabled | bool | `false` | Create the NetworkPolicy. |
+| identity.networkPolicy.extraIngress | list | `[]` | Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service. |
 | identity.nodeSelector | object | `{}` | Node selector |
 | identity.oidc | object | (see fields below) | Optional upstream OIDC configuration. Empty fields add no chart override, preserving configuration supplied through Secrets and application defaults. Nonempty fields emit explicit environment variables and override same-named Secret entries; identity.env takes precedence. Keep client secrets and private keys in identity.secretName or identity.extraEnvSecrets. The chart validates provider and authentication-method names; Identity Service validates provider-specific configuration at startup, including configuration supplied through Secrets. |
 | identity.oidc.clientAuthMethod | string | `""` | Client auth method at the IdP token endpoint (validated): `private_key_jwt` (needs `..._OIDC_PRIVATE_KEY` in the Secret), `client_secret_basic`, or `client_secret_post` (both need `..._OIDC_CLIENT_SECRET` in the Secret). |
