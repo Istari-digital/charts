@@ -189,7 +189,7 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 
 - `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
 - `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
-- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
+- `firstAdmin.email` and `firstAdmin.existingSecret`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`. To read the email, names or tenant from that Secret too, set their keys under `firstAdmin.secretKeys`.
 
 ## Values
 
@@ -339,6 +339,20 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | fileservice.virtualService.labels | object | `{}` | Additional labels on the VirtualService (in addition to the standard fileservice labels). |
 | fileservice.volumeMounts | list | `[]` | Volume Mounts for pod containers |
 | fileservice.volumes | list | `[]` | Pod Volumes |
+| firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install with `identity.oidc.provider: local`. See [Installing with no identity provider](#installing-with-no-identity-provider). |
+| firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
+| firstAdmin.existingSecret | string | `""` | An existing Secret in the release's namespace holding the first admin's password, and any field read from it. Required with `email` or `secretKeys.email`. |
+| firstAdmin.familyName | string | `""` | Family name of the first platform admin. At most 200 characters. |
+| firstAdmin.givenName | string | `""` | Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters. |
+| firstAdmin.podAnnotations | object | `{}` | Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default. |
+| firstAdmin.resources | object | `{}` | Resource requests/limits for the first-admin hook Job. |
+| firstAdmin.secretKeys | object | (see fields below) | Keys in `existingSecret`. To read a field from the Secret, set its key here and set that field above to `""`. |
+| firstAdmin.secretKeys.email | string | `""` | Key holding the email, instead of `email`. |
+| firstAdmin.secretKeys.familyName | string | `""` | Key holding the family name, instead of `familyName`. |
+| firstAdmin.secretKeys.givenName | string | `""` | Key holding the given name, instead of `givenName`. |
+| firstAdmin.secretKeys.password | string | `"password"` | Key holding the password. |
+| firstAdmin.secretKeys.tenant | string | `""` | Key holding the tenant slug, instead of `tenant`. |
+| firstAdmin.tenant | string | `"default"` | Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists. |
 | frontend.affinity | object | `{}` | Affinity |
 | frontend.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
 | frontend.autoscaling.enabled | bool | `false` | Enable/Disable autoscaling |
@@ -433,17 +447,6 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | identity.ingress.labels | object | `{}` | Additional labels on the Ingress (in addition to the standard Identity Service labels). |
 | identity.ingress.servicePort | int | `80` | Service port the Ingress targets. Defaults to 80. |
 | identity.ingress.tls | list | `[]` | TLS configuration; passed through to `spec.tls[]` verbatim. |
-| identity.localAccounts | object | (see fields below) | Local accounts, used only with `identity.oidc.provider: local`. |
-| identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install. See [Installing with no identity provider](#installing-with-no-identity-provider). |
-| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
-| identity.localAccounts.firstAdmin.familyName | string | `""` | Family name of the first platform admin. At most 200 characters. |
-| identity.localAccounts.firstAdmin.givenName | string | `""` | Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters. |
-| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret in the release's namespace holding the first admin's password. Required with `email`. |
-| identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
-| identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
-| identity.localAccounts.firstAdmin.podAnnotations | object | `{}` | Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default. |
-| identity.localAccounts.firstAdmin.resources | object | `{}` | Resource requests/limits for the first-admin hook Job. |
-| identity.localAccounts.firstAdmin.tenant | string | `"default"` | Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists. |
 | identity.migrations.autoCleanupSuccessfulJob | bool | `true` | Automatically clean up the successful migration hook `Job` by including **`hook-succeeded`** in `helm.sh/hook-delete-policy` (alongside `before-hook-creation`). When `true`, Helm may remove the Job after the migration succeeds (less clutter; logs are shorter-lived on the cluster). When `false`, only `before-hook-creation` is set, so the completed Job (and its Pods) remain until the next install or upgrade replaces the hook—useful for auditing or inspecting migration logs. |
 | identity.migrations.backoffLimit | int | `0` | `spec.backoffLimit` for the migration `Job` (number of retries after a failed Pod). `0` means no retries. |
 | identity.migrations.env | list | `[]` | Extra environment variables for the migration workloads only (the `db-migrate` Job, or the `init-db` init container when `runAsJob` is `false`), rendered after the service-level `env` — on duplicate names, these win. |

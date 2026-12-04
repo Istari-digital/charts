@@ -846,32 +846,6 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
-  # -- Local accounts, used only with `identity.oidc.provider: local`.
-  # @default -- (see fields below)
-  localAccounts:
-    # -- The first platform admin, created as a local account on a new install. See
-    # [Installing with no identity provider](#installing-with-no-identity-provider).
-    # @default -- (see fields below)
-    firstAdmin:
-      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
-      email: ""
-      # -- Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters.
-      givenName: ""
-      # -- Family name of the first platform admin. At most 200 characters.
-      familyName: ""
-      # -- Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists.
-      tenant: default
-      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
-      # @default -- (see fields below)
-      passwordSecret:
-        # -- Name of the Secret.
-        name: ""
-        # -- Key in the Secret.
-        key: password
-      # -- Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default.
-      podAnnotations: {}
-      # -- Resource requests/limits for the first-admin hook Job.
-      resources: {}
   # Ingress -- optional Kubernetes Ingress for this service.
   ingress:
     # -- Create a Kubernetes Ingress for this service. The cluster must have an Ingress controller (nginx, ALB / EKS Auto Mode, GCE, Traefik, etc.) that watches the chosen IngressClass.
@@ -905,6 +879,39 @@ identity:
     - identity.example.com
     # -- `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only.
     gateways: []
+
+# -- The first platform admin, created as a local account on a new install with `identity.oidc.provider: local`.
+# See [Installing with no identity provider](#installing-with-no-identity-provider).
+# @default -- (see fields below)
+firstAdmin:
+  # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
+  email: ""
+  # -- Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters.
+  givenName: ""
+  # -- Family name of the first platform admin. At most 200 characters.
+  familyName: ""
+  # -- Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists.
+  tenant: default
+  # -- An existing Secret in the release's namespace holding the first admin's password, and any field read from it.
+  # Required with `email` or `secretKeys.email`.
+  existingSecret: ""
+  # -- Keys in `existingSecret`. To read a field from the Secret, set its key here and set that field above to `""`.
+  # @default -- (see fields below)
+  secretKeys:
+    # -- Key holding the password.
+    password: password
+    # -- Key holding the email, instead of `email`.
+    email: ""
+    # -- Key holding the given name, instead of `givenName`.
+    givenName: ""
+    # -- Key holding the family name, instead of `familyName`.
+    familyName: ""
+    # -- Key holding the tenant slug, instead of `tenant`.
+    tenant: ""
+  # -- Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default.
+  podAnnotations: {}
+  # -- Resource requests/limits for the first-admin hook Job.
+  resources: {}
 
 # -- Settings for the provisioner: a one-shot Terraform-in-a-Job (an ordinary release resource, not
 # a Helm hook) that generates and publishes platform secrets. Its current use is registering the

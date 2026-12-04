@@ -321,11 +321,11 @@ The sign-in provider set in identity.oidc.provider; empty when unset.
 {{- end }}
 
 {{/*
-identity.localAccounts.firstAdmin as JSON; read it with `include ... | fromJson`. Empty
-when unset, since values reused from an older chart (--reuse-values) may lack the map.
+firstAdmin as JSON; read it with `include ... | fromJson`. Empty when unset, since values
+reused from an older chart (--reuse-values) may lack the map.
 */}}
 {{- define "istari-platform.firstAdmin" -}}
 {{- $firstAdmin := dict -}}
-{{- with .Values.identity.localAccounts }}{{- with .firstAdmin }}{{- $firstAdmin = . }}{{- end }}{{- end -}}
+{{- with .Values.firstAdmin }}{{- $firstAdmin = . }}{{- end -}}
 {{- toJson $firstAdmin -}}
 {{- end }}

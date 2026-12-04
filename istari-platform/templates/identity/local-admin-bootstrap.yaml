@@ -1,12 +1,26 @@
 {{- $serviceValues := .Values.identity -}}
 {{- $firstAdmin := include "istari-platform.firstAdmin" . | fromJson -}}
-{{- $passwordSecret := dict -}}
-{{- with $firstAdmin.passwordSecret }}{{- $passwordSecret = . }}{{- end }}
-{{- if and $serviceValues.enabled $firstAdmin.email }}
-{{- if not $serviceValues.migrations.runAsJob }}{{ fail "identity.localAccounts.firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
-{{- if not $firstAdmin.tenant }}{{ fail "identity.localAccounts.firstAdmin.tenant is required when identity.localAccounts.firstAdmin.email is set: set it to `default`" }}{{ end }}
-{{- if not $passwordSecret.name }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.name is required when identity.localAccounts.firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
-{{- if not $passwordSecret.key }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.key is required when passwordSecret.name is set: set it to `password`" }}{{ end }}
+{{- if and $serviceValues.enabled $firstAdmin (or $firstAdmin.email $firstAdmin.secretKeys.email) }}
+{{- if not $serviceValues.migrations.runAsJob }}{{ fail "firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
+{{- if not (or $firstAdmin.tenant $firstAdmin.secretKeys.tenant) }}{{ fail "firstAdmin.tenant is required when firstAdmin.email is set: set it to `default`" }}{{ end }}
+{{- if not $firstAdmin.existingSecret }}{{ fail "firstAdmin.existingSecret is required when firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
+{{- if not $firstAdmin.secretKeys.password }}{{ fail "firstAdmin.secretKeys.password is required when firstAdmin.existingSecret is set: set it to `password`" }}{{ end }}
+{{- /* A field read from existingSecret reaches its flag through Kubernetes $(VAR) expansion. */}}
+{{- $flags := dict "email" "-local-admin-email" "givenName" "-local-admin-given-name" "familyName" "-local-admin-family-name" "tenant" "-tenant" -}}
+{{- $args := list -}}
+{{- $secretEnv := list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $firstAdmin.existingSecret "key" $firstAdmin.secretKeys.password))) -}}
+{{- range $field := list "email" "givenName" "familyName" "tenant" }}
+{{- $value := get $firstAdmin $field }}
+{{- $key := get $firstAdmin.secretKeys $field }}
+{{- if and $value $key }}{{ fail (printf "firstAdmin.%s and firstAdmin.secretKeys.%s are both set: keep one and set the other to \"\"" $field $field) }}{{ end }}
+{{- if $key }}
+{{- $var := printf "LOCAL_ADMIN_%s" ($field | snakecase | upper) }}
+{{- $secretEnv = append $secretEnv (dict "name" $var "valueFrom" (dict "secretKeyRef" (dict "name" $firstAdmin.existingSecret "key" $key))) }}
+{{- $args = concat $args (list (get $flags $field) (printf "$(%s)" $var)) }}
+{{- else if $value }}
+{{- $args = concat $args (list (get $flags $field) $value) }}
+{{- end }}
+{{- end }}
 {{- $name := include "identity.firstAdmin.bootstrapName" . -}}
 {{- $mountProvisionerSecret := or .Values.provisioner.enabled .Values.provisioner.external -}}
 apiVersion: batch/v1
@@ -52,18 +66,9 @@ spec:
         - "/ensure-platform-admins"
         - "-database-url-env"
         - "ISTARI_DIGITAL_IDENTITY_SERVICE_DATABASE_URL"
-        - "-local-admin-email"
-        - {{ $firstAdmin.email | quote }}
-        {{- with $firstAdmin.givenName }}
-        - "-local-admin-given-name"
+        {{- range $args }}
         - {{ . | quote }}
         {{- end }}
-        {{- with $firstAdmin.familyName }}
-        - "-local-admin-family-name"
-        - {{ . | quote }}
-        {{- end }}
-        - "-tenant"
-        - {{ $firstAdmin.tenant | quote }}
         - "-password-env"
         - "LOCAL_ADMIN_PASSWORD"
         {{- with $firstAdmin.resources }}
@@ -97,7 +102,7 @@ spec:
         {{- $extra := list }}
         {{- $extra = append $extra (include "identity.oidcEnv" $serviceValues | fromYamlArray) }}
         {{- with $serviceValues.env }}{{- $extra = append $extra . }}{{- end }}
-        {{- $extra = append $extra (list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $passwordSecret.name "key" $passwordSecret.key)))) }}
+        {{- $extra = append $extra $secretEnv }}
         {{- if .Values.trustedCertBundle }}{{- $extra = append $extra (include "istari-platform.trustedCertEnv" . | fromYamlArray) }}{{- end }}
         env:
         {{- include "istari-platform.containerEnv" (dict "service" "identity" "subservice" "local-admin-bootstrap" "containerName" "local-admin-bootstrap" "otelDefaults" false "extra" $extra) | nindent 8 }}
