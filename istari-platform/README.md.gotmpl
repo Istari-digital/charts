@@ -197,7 +197,7 @@ With `identity.oidc.provider: local`, people sign in with local accounts stored 
 
 A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
 
-- `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
+- `identity.oidc.provider: local`. Set it here rather than in `identity.env`.
 - `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
 - `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. identity-service creates this person as the first platform admin when it starts, with the password in that Secret, which must exist in the release's namespace before `helm install`.
 - `secureConnection.identityRouter.enabled: true`, when `secureConnection.enabled` is `true`.
