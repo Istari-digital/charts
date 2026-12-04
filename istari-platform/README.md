@@ -47,7 +47,7 @@ Okta, Google, and Lastwall integrations are **Preview**, not generally available
 
 Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. To use local accounts instead, set it to `local` (see [Installing with no identity provider](#installing-with-no-identity-provider)). Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
 
-With `identity.oidc.provider` set to any value other than `zitadel`, no service uses Zitadel, even while a Zitadel configurator Secret is still listed. Registry-service and MCP then reject Zitadel personal access tokens, so integrations still using one fail authentication. Before upgrading, replace each of those tokens with an identity-service access key. While registry-service, the frontend, MCP or the Secure Connection Service is enabled, set `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` to `true`. To run the Secure Connection Service, register its credential as [The Secure Connection Service](#the-secure-connection-service) describes. Left empty, `identity.oidc.provider` adds no chart override, so each service keeps the Zitadel settings its Secrets supply.
+With `identity.oidc.provider` set to any value other than `zitadel`, stop mounting the configurator's `zitadel-registry-service-env`, `zitadel-istari-mcp-env` and `zitadel-secure-connection-env` Secrets into registry-service, MCP and the Secure Connection Service, and set `secureConnection.identityRouter.enabled: true`, and set `ISTARI_DIGITAL_IDENTITY_SERVICE_ACCEPT_ZITADEL_PATS: "false"` in `mcp.env`. Those services then stop using Zitadel, and registry-service and MCP reject Zitadel personal access tokens, so replace each of those tokens with an identity-service access key before upgrading. They also need `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` set to `true`, and the Secure Connection Service needs the credential that [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts) describes.
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
@@ -194,6 +194,7 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 - `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
 - `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
 - `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
+- `secureConnection.identityRouter.enabled: true`, when `secureConnection.enabled` is `true`.
 
 ## Values
 
@@ -404,7 +405,7 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | identity.autoscaling.memoryUtilization | int | `80` | Average Memory utilization percentage. Set to `null` to disable. |
 | identity.autoscaling.minReplicas | int | `1` | Minimum number of replicas |
 | identity.clientIntegration | object | (see fields below) | Settings for whether clients in THIS release authenticate through the identity-service. Independent of `enabled` above: `enabled` DEPLOYS the identity-service; `clientIntegration.enabled` moves CLIENTS (the registry, the frontend, and MCP once its credential is provisioned) onto it. |
-| identity.clientIntegration.enabled | bool | `true` | Whether the registry, the frontend and MCP authenticate through identity-service. With the API gateway and any `identity.oidc.provider` other than `zitadel`, the Secure Connection Service does too. A release that turns identity-service off sets this to `false` too. |
+| identity.clientIntegration.enabled | bool | `true` | Whether the registry, the frontend and MCP authenticate through identity-service; a release that turns identity-service off sets this to `false` too. |
 | identity.commonLabels | object | `{}` | Additional labels to add to all of this service's resources |
 | identity.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":65532}` | Primary container's security context |
 | identity.deploymentAnnotations | object | `{}` | Additional annotations to add to the deployment |
@@ -608,6 +609,7 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | secureConnection.env | list | `[]` |  |
 | secureConnection.extraEnvConfigMaps | list | `[]` | Extra ConfigMaps whose entries become environment variables (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys). |
 | secureConnection.extraEnvSecrets | list | `[]` | Extra secrets to mount in the pod. The secrets should contain the environment variables required by the service. |
+| secureConnection.identityRouter.enabled | bool | `false` | Whether the Secure Connection Service gets its token from identity-service, through the API gateway, instead of from Zitadel. Turn it on with any `identity.oidc.provider` other than `zitadel`. |
 | secureConnection.image | string | `"secure-connection-service"` | Image name. The combination of registry, image, and tag will be used to pull the image. |
 | secureConnection.imagePullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | secureConnection.ingress.annotations | object | `{}` | Annotations on the Ingress. Use this for controller-specific behavior (cert-manager, nginx, ALB, etc.). |
