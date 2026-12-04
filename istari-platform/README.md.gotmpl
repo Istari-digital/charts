@@ -74,6 +74,12 @@ These values keep identity-service off on an install that never enabled it; turn
 
 On an install that sets `trustedCertBundle`, turning the identity service off after it has run turns the `<fullname>-shared-trusted-certs` ConfigMap from a Helm hook into an ordinary release resource, unless the registry service's or the Secure Connection Service's migrations run as Jobs. Helm refuses to adopt the existing ConfigMap (`invalid ownership metadata`), so delete it before the upgrade, or upgrade with `--take-ownership` (Helm 3.17 or later). The same applies to `<fullname>-identity-envvars` when `identity.migrations.runAsJob` changes from `true` to `false`.
 
+### Upgrading to this chart version
+
+- This chart version needs the identity-service image it ships with, the default `identity.tag`. If you pin `identity.tag`, raise it with the chart: an older identity-service does not start with the settings this chart gives it.
+- identity-service checks the identity settings the chart used to check while rendering, such as `identity.oidc.provider`, and when one is wrong it does not start. Its log lists every problem, and `kubectl describe pod` shows the end of that log.
+- An agent-registration entry whose credential is missing fails its Job, and the install or upgrade with it, instead of skipping registration. So does the Zitadel import when its management credential is missing. Remove the entry, or set `identity.idpMigration.enabled: false`, until the credential exists.
+
 ## API Gateway
 
 The API Gateway (`apiGateway.enabled`, default `true`) is a reverse proxy that lets clients reach the platform's API services — currently the registry service (the `fileservice` block in values) and the identity service — through **one external API host** instead of one DNS name per service. It routes by path prefix (`/registry`, `/identity`), stripping the prefix before forwarding, and answers 404 for unrecognized paths.
