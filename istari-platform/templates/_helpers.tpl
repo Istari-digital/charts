@@ -319,10 +319,3 @@ ISTARI_DIGITAL_FRONTEND_URL: {{ include "istari-platform.frontendUrl" . | quote 
 ISTARI_DIGITAL_MCP_SERVICE_URL: {{ include "istari-platform.mcpUrl" . | quote }}
 {{- end }}
 {{- end }}
-
-{{/*
-The sign-in provider set in identity.oidc.provider; empty when unset.
-*/}}
-{{- define "istari-platform.identityProvider" -}}
-{{- .Values.identity.oidc.provider -}}
-{{- end }}
