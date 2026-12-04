@@ -51,7 +51,7 @@ With `identity.oidc.provider` set to any value other than `zitadel`, stop mounti
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
-Zitadel imports reconcile on every install and upgrade unless disabled. Inspect import logs and verify the resulting accounts: missing management credentials or partial API reads can finish without a failing exit status.
+Zitadel imports reconcile on every install and upgrade unless disabled. A missing management credential fails the import. Inspect import logs and verify the resulting accounts: partial API reads can finish without a failing exit status.
 
 ### Turning the identity service off
 
