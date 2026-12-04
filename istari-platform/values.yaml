@@ -18,8 +18,8 @@ nameOverride: ""
 # @default -- (see fields below)
 common:
   # -- **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API
-  # gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect
-  # URIs on it. The chart fails to render with an empty value, since every platform host and URL
+  # gateway and mcp hosts default to subdomains of it, and the identity service's OIDC redirect URIs
+  # default to it. The chart fails to render with an empty value, since every platform host and URL
   # derives from it.
   mainFqdn: ""
   # -- Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the

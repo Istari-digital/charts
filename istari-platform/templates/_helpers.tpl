@@ -263,10 +263,10 @@ double slash.
 {{- end }}
 
 {{/*
-The frontend's OIDC redirect URI (`https://<common.mainFqdn>`). `common.mainFqdn` is required, so
-this always resolves; the guard below is retained only as defence.
+The frontend's URL (`https://<common.mainFqdn>`). `common.mainFqdn` is required, so this always
+resolves; the guard below is retained only as defence.
 */}}
-{{- define "istari-platform.frontendRedirectUri" -}}
+{{- define "istari-platform.frontendUrl" -}}
 {{- $mainFqdn := trim .Values.common.mainFqdn -}}
 {{- if $mainFqdn -}}
 {{- printf "https://%s" $mainFqdn -}}
@@ -287,12 +287,10 @@ is required, so this always resolves; the guard below is retained only as defenc
 {{- end }}
 
 {{/*
-The mcp OIDC redirect URI (`https://<mcp host>/auth/callback`).
+The mcp service's public URL (`https://<mcp host>`).
 */}}
-{{- define "istari-platform.mcpRedirectUri" -}}
-{{- with include "istari-platform.mcpHost" . -}}
-  {{- printf "https://%s/auth/callback" . -}}
-{{- end -}}
+{{- define "istari-platform.mcpUrl" -}}
+{{- printf "https://%s" (include "istari-platform.mcpHost" .) -}}
 {{- end }}
 
 {{/*
@@ -316,8 +314,9 @@ ISTARI_DIGITAL_SECURE_CONNECTION_SERVICE_INTERNAL_URL: {{ printf "http://%s" (in
 ISTARI_DIGITAL_API_INTERNAL_URL: {{ printf "http://%s" (include "api-gateway.fullname" .) | quote }}
 ISTARI_DIGITAL_API_URL: {{ include "istari-platform.apiGatewayUrl" . | quote }}
 {{- end }}
+ISTARI_DIGITAL_FRONTEND_URL: {{ include "istari-platform.frontendUrl" . | quote }}
 {{- if .Values.mcp.enabled }}
-ISTARI_DIGITAL_MCP_SERVICE_URL: {{ printf "https://%s" (include "istari-platform.mcpHost" .) | quote }}
+ISTARI_DIGITAL_MCP_SERVICE_URL: {{ include "istari-platform.mcpUrl" . | quote }}
 {{- end }}
 {{- end }}
 
