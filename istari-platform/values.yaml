@@ -195,7 +195,7 @@ fileservice:
 
 # Default values for the embedder, which turns on semantic search in the registry.
 embedder:
-  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. Runs the embedder (the registry image with a different command) and tells the registry to use it. The registry database must have the `vector` (pgvector) extension; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time.
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must have the `vector` (pgvector) extension; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time.
   enabled: false
   # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
   replicaCount: 1
