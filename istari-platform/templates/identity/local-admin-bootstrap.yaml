@@ -1,17 +1,18 @@
 {{- $serviceValues := .Values.identity -}}
 {{- $firstAdmin := include "istari-platform.firstAdmin" . | fromJson -}}
-{{- if and $serviceValues.enabled $firstAdmin (or $firstAdmin.email $firstAdmin.secretKeys.email) }}
+{{- $keys := default dict $firstAdmin.secretKeys -}}
+{{- if and $serviceValues.enabled (or $firstAdmin.email $keys.email) }}
 {{- if not $serviceValues.migrations.runAsJob }}{{ fail "firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
-{{- if not (or $firstAdmin.tenant $firstAdmin.secretKeys.tenant) }}{{ fail "firstAdmin.tenant is required when firstAdmin.email is set: set it to `default`" }}{{ end }}
+{{- if not (or $firstAdmin.tenant $keys.tenant) }}{{ fail "firstAdmin.tenant is required when firstAdmin.email is set: set it to `default`" }}{{ end }}
 {{- if not $firstAdmin.existingSecret }}{{ fail "firstAdmin.existingSecret is required when firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
-{{- if not $firstAdmin.secretKeys.password }}{{ fail "firstAdmin.secretKeys.password is required when firstAdmin.existingSecret is set: set it to `password`" }}{{ end }}
+{{- if not $keys.password }}{{ fail "firstAdmin.secretKeys.password is required when firstAdmin.existingSecret is set: set it to `password`" }}{{ end }}
 {{- /* A field read from existingSecret reaches its flag through Kubernetes $(VAR) expansion. */}}
 {{- $flags := dict "email" "-local-admin-email" "givenName" "-local-admin-given-name" "familyName" "-local-admin-family-name" "tenant" "-tenant" -}}
 {{- $args := list -}}
-{{- $secretEnv := list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $firstAdmin.existingSecret "key" $firstAdmin.secretKeys.password))) -}}
+{{- $secretEnv := list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $firstAdmin.existingSecret "key" $keys.password))) -}}
 {{- range $field := list "email" "givenName" "familyName" "tenant" }}
 {{- $value := get $firstAdmin $field }}
-{{- $key := get $firstAdmin.secretKeys $field }}
+{{- $key := get $keys $field }}
 {{- if and $value $key }}{{ fail (printf "firstAdmin.%s and firstAdmin.secretKeys.%s are both set: keep one and set the other to \"\"" $field $field) }}{{ end }}
 {{- if $key }}
 {{- $var := printf "LOCAL_ADMIN_%s" ($field | snakecase | upper) }}
