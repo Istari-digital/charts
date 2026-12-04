@@ -666,7 +666,8 @@ identity:
   # provider-specific configuration at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
-    # -- Required. The sign-in provider: `local`, `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`; the chart refuses to render with it empty. Zitadel installs set `zitadel`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. With `local` there is no identity provider: people sign in with local accounts that identity-service stores, identity-service ignores the other `identity.oidc` values, and [Installing with no identity provider](#installing-with-no-identity-provider) lists the other keys it requires. Rendered as `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER` and as its former name, `ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER`, with the same value.
+    # -- Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`,
+    # `pingfederate`, `lastwall` or `google`. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override.
     provider: ""
     # -- Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup.
     issuer: ""
@@ -710,7 +711,8 @@ identity:
     readOnlyRootFilesystem: false
     runAsNonRoot: true
     runAsUser: 65532
-  # -- Additional annotations to apply to the identity service account and, when the chart generates the first admin's password, to the first-admin hook's service account (`<release>-identity-local-admin-bootstrap`). A cloud identity binding that names a service account must allow both.
+  # -- Additional annotations to apply to the service account, and to the first-admin hook's service account when the chart
+  # generates the first admin's password.
   serviceAccountAnnotations: {}
   # Environment variables
   ###############################
@@ -821,7 +823,7 @@ identity:
     from: zitadel
     # -- Outgoing (Zitadel) issuer URL, reachable at pre-upgrade time. **Required to switch providers.** For the import, empty passes `$(ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_ISSUER)`, which Kubernetes expands from the Job's environment: `identity.oidc.issuer`, the Secrets the Job mounts and `identity.env`, with the same precedence as the identity Deployment. identity-service cannot start without that variable, so it is set on every working install.
     fromIssuer: ""
-    # -- Target provider: `zitadel` to import, or `keycloak`, `entra`, `okta`, or `pingfederate` to switch. Required for a switch. When empty, use the provider identity-service runs: `identity.oidc.provider`, or its override in `identity.env`. Set the target to the provider configured for Identity Service. Google and Lastwall require explicit subject mapping with the hook disabled. Prepare the destination's subject mappings or pending registrations before cutover; the hook does not discover incoming subject IDs.
+    # -- Target provider: `zitadel` to import, or `keycloak`, `entra`, `okta`, or `pingfederate` to switch. Required for a switch. When empty, use the last provider entry in `identity.env`, then `identity.oidc.provider` when no environment override exists, then `zitadel` for the automatic import. Set the target to the provider configured for Identity Service. Helm cannot inspect Secret values or unresolved `valueFrom`/`$(VAR)` references: set `to` explicitly or disable the hook. Google and Lastwall require explicit subject mapping with the hook disabled. Prepare the destination's subject mappings or pending registrations before cutover; the hook does not discover incoming subject IDs.
     to: ""
     # -- Env var (in the mounted secret/config) holding the PostgreSQL connection string. Inherited, never re-declared — no new plaintext env vars.
     databaseUrlEnv: ISTARI_DIGITAL_IDENTITY_SERVICE_DATABASE_URL
@@ -845,16 +847,11 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
-  # -- IP addresses or CIDR ranges of the proxies in front of identity-service, such as the API gateway's pods and the ingress controller in front of it. identity-service trusts their `X-Forwarded-For` to find each client's address for its per-address sign-in limit. Required with `identity.oidc.provider: local`; use `127.0.0.1` when clients connect to identity-service directly. Behind an Istio sidecar the list must include `127.0.0.6`, or every client shares one sign-in limit. Left empty, behind the chart's API gateway every client shares one sign-in limit, and with `identity.ingress`, `identity.virtualService` or an Istio sidecar identity-service believes any `X-Forwarded-For` a client sends. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
+  # -- IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in
+  # limit. Required with `local`; see [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
   trustedProxies: []
-  # -- A NetworkPolicy that admits traffic to identity-service only from this release's own pods (the API gateway and the backends that call identity-service directly) and from `extraIngress`. Turn it on when `identity.trustedProxies` includes the pod network, or any pod can send a false `X-Forwarded-For`. Requires a CNI that enforces NetworkPolicy.
-  # @default -- (see fields below)
-  networkPolicy:
-    # -- Create the NetworkPolicy. Off by default so it cannot cut off clients on clusters you have not checked.
-    enabled: false
-    # -- Extra ingress rules, appended verbatim. Add your metrics scraper, and the ingress controller or Istio ingress gateway when you set `identity.ingress` or `identity.virtualService`.
-    extraIngress: []
-  # -- identity-service's password and sign-in settings, used only with `identity.oidc.provider: local`, and the first platform admin (`firstAdmin`). Each renders only when set; unset keeps identity-service's own default. With an identity provider configured, identity-service logs that a set value is ignored.
+  # -- Local account settings and the first platform admin, used only with `identity.oidc.provider: local`. Unset keeps
+  # identity-service's own default.
   # @default -- (see fields below)
   localAccounts:
     # -- (int) Fewest characters a password may have, 8 to 128.
@@ -878,16 +875,17 @@ identity:
     # -- (int) Password hashes one replica computes at once, 1 to 1024.
     # @default -- the container's CPU limit, set by identity-service
     passwordHashConcurrency: null
-    # -- (string) URL of the Terms of Service link at the foot of the web app's sign-in pages, opened in a new tab. Used only with `identity.oidc.provider: local`.
+    # -- (string) URL of the Terms of Service link at the foot of the web app's sign-in pages.
     # @default -- no link
     tosLink: null
-    # -- (string) URL of the Privacy Policy link at the foot of the web app's sign-in pages, opened in a new tab. Used only with `identity.oidc.provider: local`.
+    # -- (string) URL of the Privacy Policy link at the foot of the web app's sign-in pages.
     # @default -- no link
     privacyLink: null
-    # -- The first platform admin, created as a local account. Set it on a new install with `identity.oidc.provider: local`; identity-service warns at startup when local accounts have no active platform admin. See [Installing with no identity provider](#installing-with-no-identity-provider).
+    # -- The first platform admin, created as a local account on a new install. See
+    # [Installing with no identity provider](#installing-with-no-identity-provider).
     # @default -- (see fields below)
     firstAdmin:
-      # -- Email of the first platform admin. With `identity.oidc.provider: local`, a pre-install and pre-upgrade hook creates this person as a local platform admin when no active platform admin exists and nobody holds the email. With an identity provider, the hook creates nobody.
+      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
       email: ""
       # -- Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters.
       givenName: ""
@@ -895,7 +893,8 @@ identity:
       familyName: ""
       # -- Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists.
       tenant: default
-      # -- An existing Secret holding a password you choose for the first admin, who must change it at first sign-in. Create it before installing, and keep it while `name` is set: the hook reads it on every install and upgrade. Leave `name` empty to have the hook generate a temporary password and write it to the Secret `<fullnameOverride, or the release name when that is empty>-identity-local-admin-password`, shortened with a hash past 63 characters, under the key `password`. The hook creates that Secret when it creates the admin. Once the admin exists, no upgrade, reinstall or Argo CD sync changes the Secret, and uninstall leaves it: delete it once the admin has signed in.
+      # -- An existing Secret holding a password you choose for the first admin. Leave `name` empty to have the hook generate
+      # one; see [Choosing the first admin's password](#choosing-the-first-admins-password).
       # @default -- (see fields below)
       passwordSecret:
         # -- Name of the Secret.
@@ -1184,8 +1183,6 @@ apiGateway:
   tag: "2.11.7"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
-  # -- IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load balancer. For requests from these addresses, the gateway keeps their `X-Forwarded-For` and appends the connecting proxy's address, so services behind it see the client's address. For any other request, or when the list is empty, it replaces the header with the connecting address. Left empty, every client of identity-service shares one sign-in limit (see [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit)).
-  trustedProxies: []
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
   # -- Names of Kubernetes Secrets whose keys become environment variables in the proxy container. Not needed for a standard deployment. (Unlike the other services, the API Gateway has no separate `secretName` — this list is the only Secret mechanism.)

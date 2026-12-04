@@ -164,8 +164,7 @@ render their env independently and receive no identity block):
      duplicate name LAST — typically user/service env, then per-Job env.
   3. "istari-platform.dedupeEnv" collapses the result: each name appears once, first position,
      last value — so a later fragment overrides an earlier default, the building blocks stay
-     ahead of the `$(VAR)`s that reference them (an override whose own value references a var
-     defined later moves to its own position instead), and the manifest stays patchable by a
+     ahead of the `$(VAR)`s that reference them, and the manifest stays patchable by a
      client-side strategic merge (Argo CD's diff), which keys env by name and rejects duplicates.
 
 Empty/absent fragments are skipped, so callers can `append` conditionally without emitting holes.
@@ -193,12 +192,8 @@ references it, or Kubernetes leaves the reference an unexpanded literal). Emitti
 is also what makes the manifest patchable by a client-side strategic merge (Argo CD's diff),
 which keys env by name and rejects duplicates.
 
-The one exception: when the winning entry's literal `value` references a `$(VAR)` whose first
-occurrence comes after the name's first position (say an `identity.env` override of a chart OIDC
-var pointing at a var defined earlier in `identity.env`), the name is emitted at the position of
-that winning entry instead, so the variable it references is defined ahead of it. It moves only
-when that variable first occurs between the two positions, and a reference to a variable that
-itself moves is not followed. `$$(` is an escape, not a reference.
+Exception: a winning literal `value` referencing a `$(VAR)` first defined between the name's first
+and last positions is emitted at its last position instead, so that variable comes first.
 
 Input: a list of env maps (each with a `name`). Output: YAML for the deduped list.
 */}}
@@ -319,20 +314,10 @@ ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include 
 {{- end }}
 
 {{/*
-"true" when the registry, frontend and MCP ConfigMaps carry the identity-service toggle: always with
-the API gateway, and without it whenever identity and client integration are on, so those services
-refuse to start for want of an identity URL rather than silently using the identity provider.
-*/}}
-{{- define "istari-platform.clientIdentityToggle" -}}
-{{- if or .Values.apiGateway.enabled (and .Values.identity.enabled .Values.identity.clientIntegration.enabled) }}true{{- end -}}
-{{- end }}
-
-{{/*
-The provider identity-service runs: identity.oidc.provider, or an identity.env override
-of it; see "identity.provider".
+The sign-in provider set in identity.oidc.provider; empty when unset.
 */}}
 {{- define "istari-platform.identityProvider" -}}
-{{- include "identity.provider" .Values.identity -}}
+{{- .Values.identity.oidc.provider -}}
 {{- end }}
 
 {{/*
