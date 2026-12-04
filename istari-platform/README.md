@@ -79,6 +79,7 @@ On an install that sets `trustedCertBundle`, turning the identity service off af
 - This chart version needs the identity-service image it ships with, the default `identity.tag`. If you pin `identity.tag`, raise it with the chart: an older identity-service does not start with the settings this chart gives it.
 - identity-service checks the identity settings the chart used to check while rendering, such as `identity.oidc.provider`, and when one is wrong it does not start. Its log lists every problem, and `kubectl describe pod` shows the end of that log.
 - An agent-registration entry whose credential is missing fails its Job, and the install or upgrade with it, instead of skipping registration. So does the Zitadel import when its management credential is missing. Remove the entry, or set `identity.idpMigration.enabled: false`, until the credential exists.
+- The Zitadel import no longer receives `identity.idpMigration.fromIssuer`, which now applies only to a switch to another provider. `migrate-idp` reads Zitadel's issuer and API base URL from `ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_ISSUER` and `ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_API_BASE_URL`, the variables identity-service itself reads.
 
 ## API Gateway
 
