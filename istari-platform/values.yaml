@@ -859,7 +859,9 @@ identity:
       # whether they must change the password, set `ISTARI_DIGITAL_IDENTITY_SERVICE_FIRST_ADMIN_GIVEN_NAME`, `..._FAMILY_NAME`,
       # `..._TENANT` or `..._MUST_CHANGE_PASSWORD` in `identity.env`.
       email: ""
-      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
+      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`. Keep it
+      # while `email` is set, since identity-service exits at startup without the password, or remove `email` once the admin
+      # has signed in.
       # @default -- (see fields below)
       passwordSecret:
         # -- Name of the Secret. Required when `email` is set.
