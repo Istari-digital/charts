@@ -47,7 +47,7 @@ Okta, Google, and Lastwall integrations are **Preview**, not generally available
 
 Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. To use local accounts instead, set it to `local` (see [Installing with no identity provider](#installing-with-no-identity-provider)). Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
 
-With any provider other than `zitadel`, no service uses Zitadel, even while a Zitadel configurator Secret is still listed. Registry-service and MCP then reject Zitadel personal access tokens, so integrations still using one fail authentication. Before upgrading, replace each of those tokens with an identity-service access key. While registry-service, the frontend, MCP or the Secure Connection Service is enabled, set `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` to `true`. To run the Secure Connection Service, register its credential as [The Secure Connection Service](#the-secure-connection-service) describes.
+With `identity.oidc.provider` set to any value other than `zitadel`, no service uses Zitadel, even while a Zitadel configurator Secret is still listed. Registry-service and MCP then reject Zitadel personal access tokens, so integrations still using one fail authentication. Before upgrading, replace each of those tokens with an identity-service access key. While registry-service, the frontend, MCP or the Secure Connection Service is enabled, set `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` to `true`. To run the Secure Connection Service, register its credential as [The Secure Connection Service](#the-secure-connection-service) describes. Left empty, `identity.oidc.provider` adds no chart override, so each service keeps the Zitadel settings its Secrets supply.
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
@@ -254,7 +254,7 @@ Keep the Secret while `passwordSecret.name` is set. The hook reads it on every i
 
 Skip this if `secureConnection.enabled` is false.
 
-With any provider other than `zitadel`, the Secure Connection Service gets its token from identity-service.
+With `identity.oidc.provider` set to any value other than `zitadel`, the Secure Connection Service gets its token from identity-service. Left empty, it keeps its current routing.
 
 The Secure Connection Service needs a credential that identity-service accepts, registered as an agent. Do these steps once, before the `helm install` or `helm upgrade` that enables the service. If it already runs under a provider other than `zitadel`, do them before your next upgrade. You need docker, jq, openssl and kubectl.
 
