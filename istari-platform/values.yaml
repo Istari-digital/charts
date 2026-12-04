@@ -855,12 +855,6 @@ identity:
     firstAdmin:
       # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
       email: ""
-      # -- Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters.
-      givenName: ""
-      # -- Family name of the first platform admin. At most 200 characters.
-      familyName: ""
-      # -- Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists.
-      tenant: default
       # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
       # @default -- (see fields below)
       passwordSecret:
@@ -868,10 +862,6 @@ identity:
         name: ""
         # -- Key in the Secret.
         key: password
-      # -- Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default.
-      podAnnotations: {}
-      # -- Resource requests/limits for the first-admin hook Job.
-      resources: {}
   # Ingress -- optional Kubernetes Ingress for this service.
   ingress:
     # -- Create a Kubernetes Ingress for this service. The cluster must have an Ingress controller (nginx, ALB / EKS Auto Mode, GCE, Traefik, etc.) that watches the chosen IngressClass.

@@ -1,13 +1,10 @@
 {{- $serviceValues := .Values.identity -}}
-{{- $firstAdmin := include "istari-platform.firstAdmin" . | fromJson -}}
-{{- $passwordSecret := dict -}}
-{{- with $firstAdmin.passwordSecret }}{{- $passwordSecret = . }}{{- end }}
-{{- if and $serviceValues.enabled $firstAdmin.email }}
+{{- $email := dig "localAccounts" "firstAdmin" "email" "" $serviceValues -}}
+{{- $passwordSecret := dig "localAccounts" "firstAdmin" "passwordSecret" dict $serviceValues -}}
+{{- if and $serviceValues.enabled $email }}
 {{- if not $serviceValues.migrations.runAsJob }}{{ fail "identity.localAccounts.firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
-{{- if not $firstAdmin.tenant }}{{ fail "identity.localAccounts.firstAdmin.tenant is required when identity.localAccounts.firstAdmin.email is set: set it to `default`" }}{{ end }}
 {{- if not $passwordSecret.name }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.name is required when identity.localAccounts.firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
-{{- if not $passwordSecret.key }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.key is required when passwordSecret.name is set: set it to `password`" }}{{ end }}
-{{- $name := include "identity.firstAdmin.bootstrapName" . -}}
+{{- $name := printf "%s-local-admin-bootstrap" (include "identity.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- $mountProvisionerSecret := or .Values.provisioner.enabled .Values.provisioner.external -}}
 apiVersion: batch/v1
 kind: Job
@@ -27,7 +24,7 @@ spec:
       labels:
         {{- include "identity.labels" . | nindent 8 }}
       annotations:
-        {{- include "istari-platform.jobPodAnnotations" $firstAdmin.podAnnotations | nindent 8 }}
+        {{- include "istari-platform.jobPodAnnotations" dict | nindent 8 }}
     spec:
       restartPolicy: Never
       serviceAccountName: {{ include "identity.fullname" . | quote }}
@@ -53,23 +50,9 @@ spec:
         - "-database-url-env"
         - "ISTARI_DIGITAL_IDENTITY_SERVICE_DATABASE_URL"
         - "-local-admin-email"
-        - {{ $firstAdmin.email | quote }}
-        {{- with $firstAdmin.givenName }}
-        - "-local-admin-given-name"
-        - {{ . | quote }}
-        {{- end }}
-        {{- with $firstAdmin.familyName }}
-        - "-local-admin-family-name"
-        - {{ . | quote }}
-        {{- end }}
-        - "-tenant"
-        - {{ $firstAdmin.tenant | quote }}
+        - {{ $email | quote }}
         - "-password-env"
         - "LOCAL_ADMIN_PASSWORD"
-        {{- with $firstAdmin.resources }}
-        resources:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
         envFrom:
         - configMapRef:
             name: {{ include "identity.configmap.name" . | quote }}
