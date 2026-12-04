@@ -182,7 +182,7 @@ identity:
 | `displayName` | No | Agent display name. |
 | `platformRoles` | No | Platform roles, such as `[secure_connector]`, to grant the agent (if active) and other active agents in its tenant with the same username. |
 
-`register-agent` and `create-tenant` check each entry. A missing credential, a blank field, or `providerName` without `providerTenantIdEnv` fails the entry's Job, and with it the install or upgrade; the Job's log names the problem. Create the Secrets an entry reads before adding it.
+`register-agent` and `create-tenant` check each entry. A missing credential, a blank field, or `providerName` without `providerTenantIdEnv` fails the entry's Job, and with it the install or upgrade; the Job's log names the problem. Create the Secrets an entry reads before adding it. Two cases do not fail the Job. When the variable `usernameEnv` names is empty or unset, the agent registers with no upstream username. When an entry sets `tenantSlug` and the variable `providerTenantIdEnv` names is empty or unset, the Job creates the tenant and skips its provider mapping.
 
 The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, security contexts and image pull secrets.
 
