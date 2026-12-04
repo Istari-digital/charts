@@ -850,8 +850,8 @@ identity:
   # -- IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in
   # limit. Required with `local`; see [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
   trustedProxies: []
-  # -- A NetworkPolicy that admits traffic to identity-service only from this release's pods and `extraIngress`. Turn it on
-  # when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy.
+  # -- A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`.
+  # Turn it on when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy.
   # @default -- (see fields below)
   networkPolicy:
     # -- Create the NetworkPolicy.
