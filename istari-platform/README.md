@@ -38,7 +38,7 @@ A default install deploys the identity service, the API Gateway and the provisio
 The chart supplies the rest of what a default install needs:
 
 - The identity service's database migration and, on a Zitadel install, the import of Zitadel's organizations, people and tenant administrator grants into the identity service, each as a Helm hook Job. The import requires `identity.migrations.runAsJob: true`, the default.
-- The identity service's CORS allowlist, `https://<mainFqdn>`. To allow other origins, set `ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOWED_ORIGINS`, a comma-separated list, in `identity.env` or in the Secret named by `identity.secretName`. It replaces the chart's value, so include `https://<mainFqdn>`. With `identity.oidc.provider: local` and more than one origin, or allowing all origins (`ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOW_ALL` or `*`), also set `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_URL` in `identity.env` to the web app's sign-in page, or identity-service does not start.
+- The identity service's CORS allowlist, `https://<mainFqdn>`. To allow other origins, set `ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOWED_ORIGINS`, a comma-separated list, in `identity.env` or in the Secret named by `identity.secretName`. It replaces the chart's value, so include `https://<mainFqdn>`.
 - Through the [provisioner](#provisioner), the registry service's and MCP's client credentials and the identity service's signing and encryption keys.
 
 ### Customer identity providers
@@ -166,7 +166,7 @@ identity:
 | `keyEnv` | Yes | Env var holding the agent's public-only credential blob. |
 | `tenantSlug` | Unless `providerName` and `providerTenantIdEnv` are set, or with `identity.oidc.provider: local`, where it defaults to the default tenant | Tenant to register in; the Job creates it if missing. Leave it out to use the tenant mapped to `providerName` and `providerTenantIdEnv`. |
 | `tenantDisplayName` | No | Display name for a tenant the Job creates. Only with `tenantSlug`. |
-| `providerName` | With `providerTenantIdEnv` | Upstream identity provider, such as `zitadel`. Not accepted with `identity.oidc.provider: local`; `register-agent` refuses it. |
+| `providerName` | With `providerTenantIdEnv` | Upstream identity provider, such as `zitadel`. |
 | `providerTenantIdEnv` | With `providerName` | Env var holding the agent's upstream organization id. Maps the tenant to that organization, so the agent's token carries it for Zitadel role lookups. |
 | `usernameEnv` | No | Env var holding the agent's upstream user id, binding the agent to that existing identity. |
 | `displayName` | No | Agent display name. |
@@ -439,14 +439,9 @@ Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` t
 | identity.localAccounts | object | (see fields below) | Local accounts, used only with `identity.oidc.provider: local`. |
 | identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install. See [Installing with no identity provider](#installing-with-no-identity-provider). |
 | identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
-| identity.localAccounts.firstAdmin.familyName | string | `""` | Family name of the first platform admin. At most 200 characters. |
-| identity.localAccounts.firstAdmin.givenName | string | `""` | Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters. |
 | identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret in the release's namespace holding the first admin's password. Required with `email`. |
 | identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
 | identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
-| identity.localAccounts.firstAdmin.podAnnotations | object | `{}` | Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default. |
-| identity.localAccounts.firstAdmin.resources | object | `{}` | Resource requests/limits for the first-admin hook Job. |
-| identity.localAccounts.firstAdmin.tenant | string | `"default"` | Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists. |
 | identity.migrations.autoCleanupSuccessfulJob | bool | `true` | Automatically clean up the successful migration hook `Job` by including **`hook-succeeded`** in `helm.sh/hook-delete-policy` (alongside `before-hook-creation`). When `true`, Helm may remove the Job after the migration succeeds (less clutter; logs are shorter-lived on the cluster). When `false`, only `before-hook-creation` is set, so the completed Job (and its Pods) remain until the next install or upgrade replaces the hook—useful for auditing or inspecting migration logs. |
 | identity.migrations.backoffLimit | int | `0` | `spec.backoffLimit` for the migration `Job` (number of retries after a failed Pod). `0` means no retries. |
 | identity.migrations.env | list | `[]` | Extra environment variables for the migration workloads only (the `db-migrate` Job, or the `init-db` init container when `runAsJob` is `false`), rendered after the service-level `env` — on duplicate names, these win. |

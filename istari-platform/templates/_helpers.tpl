@@ -192,33 +192,21 @@ references it, or Kubernetes leaves the reference an unexpanded literal). Emitti
 is also what makes the manifest patchable by a client-side strategic merge (Argo CD's diff),
 which keys env by name and rejects duplicates.
 
-Exception: a winning literal `value` referencing a `$(VAR)` first defined between the name's first
-and last positions is emitted at its last position instead, so that variable comes first.
-
 Input: a list of env maps (each with a `name`). Output: YAML for the deduped list.
 */}}
 {{- define "istari-platform.dedupeEnv" -}}
 {{- $entries := . -}}
-{{- $first := dict -}}
-{{- $last := dict -}}
-{{- range $k, $e := $entries -}}
-{{- if not (hasKey $first $e.name) }}{{- $_ := set $first $e.name $k -}}{{- end -}}
-{{- $_ := set $last $e.name $k -}}
+{{- $lastByName := dict -}}
+{{- range $e := $entries -}}
+{{- $_ := set $lastByName $e.name $e -}}
 {{- end -}}
+{{- $seen := dict -}}
 {{- $out := list -}}
-{{- range $k, $e := $entries -}}
-{{- $i := index $first $e.name -}}
-{{- $j := index $last $e.name -}}
-{{- $w := index $entries $j -}}
-{{- $pos := $i -}}
-{{- if and (gt $j $i) (hasKey $w "value") -}}
-{{- /* An earlier entry that references this name then sees it unexpanded; the override's own reference wins. */ -}}
-{{- range $ref := regexFindAll `\$\$|\$\([^)]*\)` (toString $w.value) -1 -}}
-{{- $m := trimSuffix ")" (trimPrefix "$(" $ref) -}}
-{{- if and (hasKey $first $m) (gt (index $first $m) $i) (lt (index $first $m) $j) }}{{- $pos = $j -}}{{- end -}}
+{{- range $e := $entries -}}
+{{- if not (hasKey $seen $e.name) -}}
+{{- $_ := set $seen $e.name true -}}
+{{- $out = append $out (index $lastByName $e.name) -}}
 {{- end -}}
-{{- end -}}
-{{- if eq $k $pos }}{{- $out = append $out $w -}}{{- end -}}
 {{- end -}}
 {{- toYaml $out -}}
 {{- end }}
@@ -326,14 +314,4 @@ The sign-in provider set in identity.oidc.provider; empty when unset.
 */}}
 {{- define "istari-platform.identityProvider" -}}
 {{- .Values.identity.oidc.provider -}}
-{{- end }}
-
-{{/*
-identity.localAccounts.firstAdmin as JSON; read it with `include ... | fromJson`. Empty
-when unset, since values reused from an older chart (--reuse-values) may lack the map.
-*/}}
-{{- define "istari-platform.firstAdmin" -}}
-{{- $firstAdmin := dict -}}
-{{- with .Values.identity.localAccounts }}{{- with .firstAdmin }}{{- $firstAdmin = . }}{{- end }}{{- end -}}
-{{- toJson $firstAdmin -}}
 {{- end }}

@@ -38,7 +38,7 @@ A default install deploys the identity service, the API Gateway and the provisio
 The chart supplies the rest of what a default install needs:
 
 - The identity service's database migration and, on a Zitadel install, the import of Zitadel's organizations, people and tenant administrator grants into the identity service, each as a Helm hook Job. The import requires `identity.migrations.runAsJob: true`, the default.
-- The identity service's CORS allowlist, `https://<mainFqdn>`. To allow other origins, set `ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOWED_ORIGINS`, a comma-separated list, in `identity.env` or in the Secret named by `identity.secretName`. It replaces the chart's value, so include `https://<mainFqdn>`. With `identity.oidc.provider: local` and more than one origin, or allowing all origins (`ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOW_ALL` or `*`), also set `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_URL` in `identity.env` to the web app's sign-in page, or identity-service does not start.
+- The identity service's CORS allowlist, `https://<mainFqdn>`. To allow other origins, set `ISTARI_DIGITAL_IDENTITY_SERVICE_CORS_ALLOWED_ORIGINS`, a comma-separated list, in `identity.env` or in the Secret named by `identity.secretName`. It replaces the chart's value, so include `https://<mainFqdn>`.
 - Through the [provisioner](#provisioner), the registry service's and MCP's client credentials and the identity service's signing and encryption keys.
 
 ### Customer identity providers
@@ -166,7 +166,7 @@ identity:
 | `keyEnv` | Yes | Env var holding the agent's public-only credential blob. |
 | `tenantSlug` | Unless `providerName` and `providerTenantIdEnv` are set, or with `identity.oidc.provider: local`, where it defaults to the default tenant | Tenant to register in; the Job creates it if missing. Leave it out to use the tenant mapped to `providerName` and `providerTenantIdEnv`. |
 | `tenantDisplayName` | No | Display name for a tenant the Job creates. Only with `tenantSlug`. |
-| `providerName` | With `providerTenantIdEnv` | Upstream identity provider, such as `zitadel`. Not accepted with `identity.oidc.provider: local`; `register-agent` refuses it. |
+| `providerName` | With `providerTenantIdEnv` | Upstream identity provider, such as `zitadel`. |
 | `providerTenantIdEnv` | With `providerName` | Env var holding the agent's upstream organization id. Maps the tenant to that organization, so the agent's token carries it for Zitadel role lookups. |
 | `usernameEnv` | No | Env var holding the agent's upstream user id, binding the agent to that existing identity. |
 | `displayName` | No | Agent display name. |
