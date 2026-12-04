@@ -1,4 +1,4 @@
-{{- /* Only this release's pods may reach identity-service, so a trusted pod range cannot be abused by other pods to forge X-Forwarded-For. */ -}}
+{{- /* Only pods with this release's labels may reach identity-service, so other pods in a trusted range cannot forge X-Forwarded-For. */ -}}
 {{- $serviceValues := .Values.identity -}}
 {{- if and $serviceValues.enabled $serviceValues.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
