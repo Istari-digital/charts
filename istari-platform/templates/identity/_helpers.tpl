@@ -25,6 +25,9 @@ startup.
 {{- with $provider }}
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER
   value: {{ . | quote }}
+{{- /* identity-service before 2.5.0 reads only the former name, and otherwise runs Zitadel. */}}
+- name: ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER
+  value: {{ . | quote }}
 {{- end }}
 {{- with $oidc.issuer }}
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_ISSUER
