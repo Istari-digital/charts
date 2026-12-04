@@ -193,6 +193,57 @@ fileservice:
     # -- `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only.
     gateways: []
 
+# Default values for the embedder, which turns on semantic search in the registry.
+embedder:
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. Runs the embedder (the registry image with a different command) and tells the registry to use it. The registry database must have the `vector` (pgvector) extension; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time.
+  enabled: false
+  # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
+  replicaCount: 1
+  # -- Model threads per replica. Keep equal to the CPU request.
+  threads: 2
+  # -- Additional labels to add to all of this service's resources
+  commonLabels: {}
+  # -- Additional annotations to apply to the service
+  serviceAnnotations: {}
+  # -- Additional annotations to add to the deployment
+  deploymentAnnotations: {}
+  # -- Additional annotations to add to pods
+  podAnnotations: {}
+  # -- Additional labels to add to pods
+  podLabels: {}
+  # -- Pod security context
+  podSecurityContext:
+    fsGroup: 65532
+  # -- Primary container's security context
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+    readOnlyRootFilesystem: false
+    runAsNonRoot: true
+    runAsUser: 65532
+  # -- Extra environment variables for the embedder container
+  env: []
+  # -- Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request.
+  resources:
+    requests:
+      cpu: "2"
+      memory: 2Gi
+    limits:
+      memory: 2Gi
+  networkPolicy:
+    # -- Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy.
+    enabled: true
+    # -- Extra `spec.ingress[]` rules, for example to let a metrics scraper reach a service-mesh sidecar on the embedder pods.
+    extraIngress: []
+  # -- Tolerations
+  tolerations: []
+  # -- Node selector
+  nodeSelector: {}
+  # -- Affinity
+  affinity: {}
+
 # Default values for Frontend.
 frontend:
   # -- Enable / Disable the whole deployment

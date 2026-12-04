@@ -280,6 +280,23 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | docs.virtualService.labels | object | `{}` | Additional labels on the VirtualService (in addition to the standard docs labels). |
 | docs.volumeMounts | list | `[]` | Volume Mounts for pod containers |
 | docs.volumes | list | `[]` | Pod Volumes |
+| embedder.affinity | object | `{}` | Affinity |
+| embedder.commonLabels | object | `{}` | Additional labels to add to all of this service's resources |
+| embedder.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":65532}` | Primary container's security context |
+| embedder.deploymentAnnotations | object | `{}` | Additional annotations to add to the deployment |
+| embedder.enabled | bool | `false` | Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. Runs the embedder (the registry image with a different command) and tells the registry to use it. The registry database must have the `vector` (pgvector) extension; without it, search stays keyword-only. After the first enable, existing files are indexed in the background, so results fill in over time. |
+| embedder.env | list | `[]` | Extra environment variables for the embedder container |
+| embedder.networkPolicy.enabled | bool | `true` | Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. |
+| embedder.networkPolicy.extraIngress | list | `[]` | Extra `spec.ingress[]` rules, for example to let a metrics scraper reach a service-mesh sidecar on the embedder pods. |
+| embedder.nodeSelector | object | `{}` | Node selector |
+| embedder.podAnnotations | object | `{}` | Additional annotations to add to pods |
+| embedder.podLabels | object | `{}` | Additional labels to add to pods |
+| embedder.podSecurityContext | object | `{"fsGroup":65532}` | Pod security context |
+| embedder.replicaCount | int | `1` | Replica count. One replica serves indexing; add replicas only for search-heavy load. |
+| embedder.resources | object | `{"limits":{"memory":"2Gi"},"requests":{"cpu":"2","memory":"2Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
+| embedder.serviceAnnotations | object | `{}` | Additional annotations to apply to the service |
+| embedder.threads | int | `2` | Model threads per replica. Keep equal to the CPU request. |
+| embedder.tolerations | list | `[]` | Tolerations |
 | fileservice.affinity | object | `{}` | Affinity |
 | fileservice.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
 | fileservice.autoscaling.enabled | bool | `false` | Enable/Disable autoscaling |
