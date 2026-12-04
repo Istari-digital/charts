@@ -688,7 +688,7 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
 | identity.localAccounts.firstAdmin.familyName | string | `""` | Family name of the first platform admin. At most 200 characters. |
 | identity.localAccounts.firstAdmin.givenName | string | `""` | Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters. |
-| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret holding a password you choose for the first admin. Leave `name` empty to have the hook generate one; see [Choosing the first admin's password](#choosing-the-first-admins-password). |
+| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret in the release's namespace holding the first admin's password. Required with `email`. |
 | identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
 | identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
 | identity.localAccounts.firstAdmin.podAnnotations | object | `{}` | Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default. |
@@ -717,7 +717,7 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.resources | object | `{"limits":{"memory":"2Gi"},"requests":{"cpu":"1","memory":"2Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
 | identity.restartPolicy | string | `"Always"` | Restart policy |
 | identity.secretName | string | `"istari-identity"` | Secret name. The secret should contain the environment variables required by the service. |
-| identity.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account, and to the first-admin hook's service account when the chart generates the first admin's password. |
+| identity.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | identity.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | identity.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
 | identity.tag | string | `"2.5.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
