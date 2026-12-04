@@ -5,68 +5,10 @@
 {{- if and $serviceValues.enabled $firstAdmin.email }}
 {{- if not $serviceValues.migrations.runAsJob }}{{ fail "identity.localAccounts.firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
 {{- if not $firstAdmin.tenant }}{{ fail "identity.localAccounts.firstAdmin.tenant is required when identity.localAccounts.firstAdmin.email is set: set it to `default`" }}{{ end }}
-{{- if and $passwordSecret.name (not $passwordSecret.key) }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.key is required when passwordSecret.name is set: set it to `password`" }}{{ end }}
+{{- if not $passwordSecret.name }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.name is required when identity.localAccounts.firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
+{{- if not $passwordSecret.key }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.key is required when passwordSecret.name is set: set it to `password`" }}{{ end }}
 {{- $name := include "identity.firstAdmin.bootstrapName" . -}}
-{{- $secretName := include "identity.firstAdmin.passwordSecretName" . -}}
-{{- $generated := not (empty (include "istari-platform.firstAdminPasswordGenerated" .)) -}}
 {{- $mountProvisionerSecret := or .Values.provisioner.enabled .Values.provisioner.external -}}
-{{- if $generated }}
-{{- /* The chart renders no password Secret: ensure-platform-admins creates it when missing, so no install,
-       upgrade or Argo CD sync replaces a password nobody has read, and uninstall leaves it. */}}
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: {{ $name | quote }}
-  labels:
-    {{- include "identity.labels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install,pre-upgrade
-    helm.sh/hook-weight: "-5"
-    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
-    {{- with $serviceValues.serviceAccountAnnotations }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: {{ $name | quote }}
-  labels:
-    {{- include "identity.labels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install,pre-upgrade
-    helm.sh/hook-weight: "-5"
-    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
-rules:
-- apiGroups: [""]
-  resources: ["secrets"]
-  resourceNames: [{{ $secretName | quote }}]
-  verbs: ["patch"]
-# Kubernetes cannot limit create to one name; the Job creates only the password Secret, and only when it is missing.
-- apiGroups: [""]
-  resources: ["secrets"]
-  verbs: ["create"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: {{ $name | quote }}
-  labels:
-    {{- include "identity.labels" . | nindent 4 }}
-  annotations:
-    helm.sh/hook: pre-install,pre-upgrade
-    helm.sh/hook-weight: "-5"
-    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: {{ $name | quote }}
-subjects:
-- kind: ServiceAccount
-  name: {{ $name | quote }}
-  namespace: {{ .Release.Namespace | quote }}
----
-{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -88,9 +30,8 @@ spec:
         {{- include "istari-platform.jobPodAnnotations" $firstAdmin.podAnnotations | nindent 8 }}
     spec:
       restartPolicy: Never
-      serviceAccountName: {{ ternary $name (include "identity.fullname" .) $generated | quote }}
-      # Only a generated password needs the Kubernetes API.
-      automountServiceAccountToken: {{ $generated }}
+      serviceAccountName: {{ include "identity.fullname" . | quote }}
+      automountServiceAccountToken: false
       {{- with $serviceValues.podSecurityContext }}
       securityContext:
         {{- toYaml . | nindent 8 }}
@@ -123,14 +64,8 @@ spec:
         {{- end }}
         - "-tenant"
         - {{ $firstAdmin.tenant | quote }}
-        {{- /* The command needs one password flag; under a provider other than local it exits before using it. */}}
-        {{- if $passwordSecret.name }}
         - "-password-env"
         - "LOCAL_ADMIN_PASSWORD"
-        {{- else }}
-        - "-password-secret"
-        - {{ $secretName | quote }}
-        {{- end }}
         {{- with $firstAdmin.resources }}
         resources:
           {{- toYaml . | nindent 10 }}
@@ -162,9 +97,7 @@ spec:
         {{- $extra := list }}
         {{- $extra = append $extra (include "identity.oidcEnv" $serviceValues | fromYamlArray) }}
         {{- with $serviceValues.env }}{{- $extra = append $extra . }}{{- end }}
-        {{- with $passwordSecret.name }}
-        {{- $extra = append $extra (list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" . "key" $passwordSecret.key)))) }}
-        {{- end }}
+        {{- $extra = append $extra (list (dict "name" "LOCAL_ADMIN_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $passwordSecret.name "key" $passwordSecret.key)))) }}
         {{- if .Values.trustedCertBundle }}{{- $extra = append $extra (include "istari-platform.trustedCertEnv" . | fromYamlArray) }}{{- end }}
         env:
         {{- include "istari-platform.containerEnv" (dict "service" "identity" "subservice" "local-admin-bootstrap" "containerName" "local-admin-bootstrap" "otelDefaults" false "extra" $extra) | nindent 8 }}

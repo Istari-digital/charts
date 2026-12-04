@@ -337,14 +337,3 @@ when unset, since values reused from an older chart (--reuse-values) may lack th
 {{- with .Values.identity.localAccounts }}{{- with .firstAdmin }}{{- $firstAdmin = . }}{{- end }}{{- end -}}
 {{- toJson $firstAdmin -}}
 {{- end }}
-
-{{/*
-"true" when the chart generates the first admin's password (firstAdmin.email set, no passwordSecret.name).
-Empty otherwise; ensure-platform-admins leaves the Secret empty under an identity provider.
-*/}}
-{{- define "istari-platform.firstAdminPasswordGenerated" -}}
-{{- $firstAdmin := include "istari-platform.firstAdmin" . | fromJson -}}
-{{- $secretName := "" -}}
-{{- with $firstAdmin.passwordSecret }}{{ $secretName = .name }}{{ end -}}
-{{- if and $firstAdmin.email (not $secretName) }}true{{ end -}}
-{{- end }}

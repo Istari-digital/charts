@@ -711,8 +711,7 @@ identity:
     readOnlyRootFilesystem: false
     runAsNonRoot: true
     runAsUser: 65532
-  # -- Additional annotations to apply to the service account, and to the first-admin hook's service account when the chart
-  # generates the first admin's password.
+  # -- Additional annotations to apply to the service account
   serviceAccountAnnotations: {}
   # Environment variables
   ###############################
@@ -848,7 +847,7 @@ identity:
     # -- Resource requests/limits for the migration Job.
     resources: {}
   # -- IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in
-  # limit. Required with `local`; see [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
+  # limit. Required with `local`; see [Installing with no identity provider](#installing-with-no-identity-provider).
   trustedProxies: []
   # -- A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`.
   # Turn it on when `identity.trustedProxies` includes the pod network. Requires a CNI that enforces NetworkPolicy.
@@ -858,37 +857,9 @@ identity:
     enabled: false
     # -- Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service.
     extraIngress: []
-  # -- Local account settings and the first platform admin, used only with `identity.oidc.provider: local`. Unset keeps
-  # identity-service's own default.
+  # -- Local accounts, used only with `identity.oidc.provider: local`.
   # @default -- (see fields below)
   localAccounts:
-    # -- (int) Fewest characters a password may have, 8 to 128.
-    # @default -- 15, set by identity-service
-    passwordMinLength: null
-    # -- (string) Path to a UTF-8 file of extra forbidden passwords, one per line, added to the built-in list. Mount the file with `identity.volumes` and `identity.volumeMounts`.
-    # @default -- no extra list
-    passwordBlocklistFile: null
-    # -- (string) How long a temporary password stays usable, as a Go duration.
-    # @default -- `168h`, set by identity-service
-    tempPasswordTtl: null
-    # -- (int) Consecutive failed sign-ins before each further attempt is delayed, 1 to 100.
-    # @default -- 5, set by identity-service
-    signInThrottleAfter: null
-    # -- (int) Consecutive failed sign-ins that disable the password until an administrator resets it, 3 to 100.
-    # @default -- 100, set by identity-service
-    signInDisableAfter: null
-    # -- (int) Sign-in and password-change attempts one client address may make per minute, per replica, 1 to 10000.
-    # @default -- 30, set by identity-service
-    signInRateLimit: null
-    # -- (int) Password hashes one replica computes at once, 1 to 1024.
-    # @default -- the container's CPU limit, set by identity-service
-    passwordHashConcurrency: null
-    # -- (string) URL of the Terms of Service link at the foot of the web app's sign-in pages.
-    # @default -- no link
-    tosLink: null
-    # -- (string) URL of the Privacy Policy link at the foot of the web app's sign-in pages.
-    # @default -- no link
-    privacyLink: null
     # -- The first platform admin, created as a local account on a new install. See
     # [Installing with no identity provider](#installing-with-no-identity-provider).
     # @default -- (see fields below)
@@ -901,8 +872,7 @@ identity:
       familyName: ""
       # -- Slug of the tenant the first platform admin joins. It must exist when the hook creates the admin; on a new install only `default` exists.
       tenant: default
-      # -- An existing Secret holding a password you choose for the first admin. Leave `name` empty to have the hook generate
-      # one; see [Choosing the first admin's password](#choosing-the-first-admins-password).
+      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
       # @default -- (see fields below)
       passwordSecret:
         # -- Name of the Secret.
@@ -1192,7 +1162,7 @@ apiGateway:
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load
-  # balancer, whose `X-Forwarded-For` it keeps. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit).
+  # balancer, whose `X-Forwarded-For` it keeps. See [Installing with no identity provider](#installing-with-no-identity-provider).
   trustedProxies: []
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
