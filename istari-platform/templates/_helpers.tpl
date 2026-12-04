@@ -302,6 +302,14 @@ ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include 
 {{- end }}
 
 {{/*
+"true" when the registry, frontend and MCP get the identity-service toggle: always with the API gateway, and without it
+when client integration is on, so they refuse to start rather than sign people in elsewhere.
+*/}}
+{{- define "istari-platform.clientIdentityToggle" -}}
+{{- if or .Values.apiGateway.enabled (and .Values.identity.enabled .Values.identity.clientIntegration.enabled) }}true{{- end -}}
+{{- end }}
+
+{{/*
 The sign-in provider set in identity.oidc.provider; empty when unset.
 */}}
 {{- define "istari-platform.identityProvider" -}}

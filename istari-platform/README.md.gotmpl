@@ -85,7 +85,7 @@ MCP consumes the gateway as a client; the gateway does not serve MCP requests. N
 > [!IMPORTANT]
 > `apiGateway.enabled` controls API routing. `identity.clientIntegration.enabled` controls whether the registry service, frontend, and MCP authenticate through Identity Service. These settings are independent; the chart configures the services automatically when the gateway is enabled.
 
-Routes for the platform's services are managed by the chart and always present, with no configuration needed. Additional prefixes for in-cluster services the chart does not deploy can be attached via `apiGateway.extraRoutes`. The API Gateway is on by default and required when the identity service is enabled.
+Routes for the platform's services are managed by the chart and always present, with no configuration needed. Additional prefixes for in-cluster services the chart does not deploy can be attached via `apiGateway.extraRoutes`. The API Gateway is on by default and required when the identity service is enabled. With `identity.enabled` and `identity.clientIntegration.enabled` on and the API Gateway off, the registry service, frontend and MCP do not start.
 
 Expose it the same way as the registry service: point your external load balancer or existing ingress controller at the API Gateway's `kind: Service` on port 80, terminating TLS there (the API Gateway itself serves plain HTTP and requires no Istio). The chart can also create a Kubernetes Ingress (`apiGateway.ingress`) or Istio VirtualService (`apiGateway.virtualService`) for you. Optional per-request tracing lights up automatically when the bundled Jaeger is enabled (`jaeger.enabled`); see `apiGateway.tracing.enabled`.
 
@@ -190,6 +190,8 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 - `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
 - `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
 - `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
+
+Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` to their addresses and add them to `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES`, so identity-service sees each person's address rather than one shared address. If `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` includes the pod network, set `identity.networkPolicy.enabled: true` so that only this release's pods can reach identity-service; the policy needs a CNI that enforces NetworkPolicy.
 
 {{ template "chart.valuesSection" . }}
 

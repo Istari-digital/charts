@@ -34,6 +34,8 @@ data:
   # FILE_SERVICE_IDENTITY_ROUTER_URL is unset (settings.py); an explicit
   # identity URL still wins.
   ISTARI_DIGITAL_API_URL: {{ $gatewayUrl | quote }}
+  {{- end }}
+  {{- if include "istari-platform.clientIdentityToggle" . }}
   # The platform-wide identity toggle, rendered in BOTH polarities. The registry reads
   # it as a tri-state (settings.py): unset leaves the deprecated
   # FILE_SERVICE_FEATURE_FLAGS__IDENTITY_ROUTER_ENABLED authoritative, so an explicit

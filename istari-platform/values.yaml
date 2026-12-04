@@ -846,6 +846,15 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
+  # -- A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`.
+  # Turn it on when `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env` includes the pod network. Requires a CNI that
+  # enforces NetworkPolicy.
+  # @default -- (see fields below)
+  networkPolicy:
+    # -- Create the NetworkPolicy.
+    enabled: false
+    # -- Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service.
+    extraIngress: []
   # -- Local accounts, used only with `identity.oidc.provider: local`.
   # @default -- (see fields below)
   localAccounts:
@@ -1140,6 +1149,9 @@ apiGateway:
   tag: "2.11.7"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
+  # -- IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load
+  # balancer, whose `X-Forwarded-For` it keeps. See [Installing with no identity provider](#installing-with-no-identity-provider).
+  trustedProxies: []
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
   # -- Names of Kubernetes Secrets whose keys become environment variables in the proxy container. Not needed for a standard deployment. (Unlike the other services, the API Gateway has no separate `secretName` — this list is the only Secret mechanism.)
