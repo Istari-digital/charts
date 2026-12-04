@@ -220,11 +220,13 @@ With `local`, set each of these:
 
 The chart reads the provider only from `identity.oidc.provider`, so set `local` there rather than in `identity.env`.
 
-Set `identity.localAccounts.firstAdmin.email` on a new install: the hook creates that person as the first platform admin. Without an active platform admin, identity-service warns at startup.
+Set `identity.localAccounts.firstAdmin.email` on a new install. A hook runs before every install and upgrade, and creates that person as the first platform admin when no active platform admin exists and nobody holds the email. Under an identity provider it creates nobody. Without an active platform admin, identity-service warns at startup.
+
+When the chart generates the admin's password, the hook runs under its own service account, `istari-identity-local-admin-bootstrap`, which also gets `identity.serviceAccountAnnotations`. A cloud identity binding that names the identity service account must allow this one too.
 
 The admin joins the tenant in `identity.localAccounts.firstAdmin.tenant`, default `default`. Leave it at `default`: it must name an existing tenant, and on a new install only `default` exists.
 
-identity-service ignores the other `identity.oidc` values under `local`, logging each one it ignores, so they can stay set for a later move to a provider. Leave `identity.idpMigration` off: under `local`, `migrate-idp` does nothing in import mode and refuses to move people while local accounts exist.
+identity-service ignores the other `identity.oidc` values under `local`, logging each one it ignores, so they can stay set for a later move to a provider. Under an identity provider it likewise ignores `identity.localAccounts`, and logs each value set there. Leave `identity.idpMigration` off: under `local`, `migrate-idp` does nothing in import mode and refuses to move people while local accounts exist.
 
 If the cluster also runs Zitadel and `istari-zitadel-configurator`:
 
@@ -305,7 +307,7 @@ If the service's Secret is missing, its pods do not start. If the registration S
 
 ### Terms of Service and Privacy Policy links
 
-The web app's sign-in pages end with links to your Terms of Service and Privacy Policy when these are set:
+The web app's sign-in pages end with links to your Terms of Service and Privacy Policy, opened in a new tab, when these are set:
 
 ```yaml
 identity:
@@ -648,7 +650,7 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.autoscaling.memoryUtilization | int | `80` | Average Memory utilization percentage. Set to `null` to disable. |
 | identity.autoscaling.minReplicas | int | `1` | Minimum number of replicas |
 | identity.clientIntegration | object | (see fields below) | Settings for whether clients in THIS release authenticate through the identity-service. Independent of `enabled` above: `enabled` DEPLOYS the identity-service; `clientIntegration.enabled` moves CLIENTS (the registry, the frontend, and MCP once its credential is provisioned) onto it. |
-| identity.clientIntegration.enabled | bool | `true` | Whether the registry, the frontend and MCP authenticate through identity-service. Under local accounts (`identity.oidc.provider: local`) with the API gateway, the Secure Connection Service does too, while with an identity provider it keeps its current routing. A release that turns identity-service off sets this to `false` too. |
+| identity.clientIntegration.enabled | bool | `true` | Whether the registry, the frontend and MCP authenticate through identity-service; a release that turns identity-service off sets this to `false` too. |
 | identity.commonLabels | object | `{}` | Additional labels to add to all of this service's resources |
 | identity.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":65532}` | Primary container's security context |
 | identity.deploymentAnnotations | object | `{}` | Additional annotations to add to the deployment |
@@ -681,12 +683,12 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.ingress.labels | object | `{}` | Additional labels on the Ingress (in addition to the standard Identity Service labels). |
 | identity.ingress.servicePort | int | `80` | Service port the Ingress targets. Defaults to 80. |
 | identity.ingress.tls | list | `[]` | TLS configuration; passed through to `spec.tls[]` verbatim. |
-| identity.localAccounts | object | (see fields below) | identity-service's password and sign-in settings, used only with `identity.oidc.provider: local`, and the first platform admin (`firstAdmin`). Each renders only when set; unset keeps identity-service's own default. With an identity provider configured, identity-service logs that a set value is ignored. |
-| identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account. Set it on a new install with `identity.oidc.provider: local`; identity-service warns at startup when local accounts have no active platform admin. See [Installing with no identity provider](#installing-with-no-identity-provider). |
-| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. With `identity.oidc.provider: local`, a pre-install and pre-upgrade hook creates this person as a local platform admin when no active platform admin exists and nobody holds the email. With an identity provider, the hook creates nobody. |
+| identity.localAccounts | object | (see fields below) | Local account settings and the first platform admin, used only with `identity.oidc.provider: local`. Unset keeps identity-service's own default. |
+| identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install. See [Installing with no identity provider](#installing-with-no-identity-provider). |
+| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
 | identity.localAccounts.firstAdmin.familyName | string | `""` | Family name of the first platform admin. At most 200 characters. |
 | identity.localAccounts.firstAdmin.givenName | string | `""` | Given name of the first platform admin, shown with the family name instead of the email. At most 200 characters. |
-| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret holding a password you choose for the first admin, who must change it at first sign-in. Create it before installing, and keep it while `name` is set: the hook reads it on every install and upgrade. Leave `name` empty to have the hook generate a temporary password and write it to the Secret `<fullnameOverride, or the release name when that is empty>-identity-local-admin-password`, shortened with a hash past 63 characters, under the key `password`. The hook creates that Secret when it creates the admin. Once the admin exists, no upgrade, reinstall or Argo CD sync changes the Secret, and uninstall leaves it: delete it once the admin has signed in. |
+| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret holding a password you choose for the first admin. Leave `name` empty to have the hook generate one; see [Choosing the first admin's password](#choosing-the-first-admins-password). |
 | identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
 | identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
 | identity.localAccounts.firstAdmin.podAnnotations | object | `{}` | Annotations for the first-admin hook Job's Pod template only. The chart defaults `sidecar.istio.io/inject: "false"` here so the one-shot Pod gets no Istio sidecar; your entries merge over that default. |
@@ -695,12 +697,12 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.localAccounts.passwordBlocklistFile | string | no extra list | Path to a UTF-8 file of extra forbidden passwords, one per line, added to the built-in list. Mount the file with `identity.volumes` and `identity.volumeMounts`. |
 | identity.localAccounts.passwordHashConcurrency | int | the container's CPU limit, set by identity-service | Password hashes one replica computes at once, 1 to 1024. |
 | identity.localAccounts.passwordMinLength | int | 15, set by identity-service | Fewest characters a password may have, 8 to 128. |
-| identity.localAccounts.privacyLink | string | no link | URL of the Privacy Policy link at the foot of the web app's sign-in pages, opened in a new tab. Used only with `identity.oidc.provider: local`. |
+| identity.localAccounts.privacyLink | string | no link | URL of the Privacy Policy link at the foot of the web app's sign-in pages. |
 | identity.localAccounts.signInDisableAfter | int | 100, set by identity-service | Consecutive failed sign-ins that disable the password until an administrator resets it, 3 to 100. |
 | identity.localAccounts.signInRateLimit | int | 30, set by identity-service | Sign-in and password-change attempts one client address may make per minute, per replica, 1 to 10000. |
 | identity.localAccounts.signInThrottleAfter | int | 5, set by identity-service | Consecutive failed sign-ins before each further attempt is delayed, 1 to 100. |
 | identity.localAccounts.tempPasswordTtl | string | `168h`, set by identity-service | How long a temporary password stays usable, as a Go duration. |
-| identity.localAccounts.tosLink | string | no link | URL of the Terms of Service link at the foot of the web app's sign-in pages, opened in a new tab. Used only with `identity.oidc.provider: local`. |
+| identity.localAccounts.tosLink | string | no link | URL of the Terms of Service link at the foot of the web app's sign-in pages. |
 | identity.migrations.autoCleanupSuccessfulJob | bool | `true` | Automatically clean up the successful migration hook `Job` by including **`hook-succeeded`** in `helm.sh/hook-delete-policy` (alongside `before-hook-creation`). When `true`, Helm may remove the Job after the migration succeeds (less clutter; logs are shorter-lived on the cluster). When `false`, only `before-hook-creation` is set, so the completed Job (and its Pods) remain until the next install or upgrade replaces the hook—useful for auditing or inspecting migration logs. |
 | identity.migrations.backoffLimit | int | `0` | `spec.backoffLimit` for the migration `Job` (number of retries after a failed Pod). `0` means no retries. |
 | identity.migrations.env | list | `[]` | Extra environment variables for the migration workloads only (the `db-migrate` Job, or the `init-db` init container when `runAsJob` is `false`), rendered after the service-level `env` — on duplicate names, these win. |
@@ -724,12 +726,12 @@ To return to the provider, set it again, keep `identity.idpMigration.enabled: fa
 | identity.resources | object | `{"limits":{"memory":"2Gi"},"requests":{"cpu":"1","memory":"2Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
 | identity.restartPolicy | string | `"Always"` | Restart policy |
 | identity.secretName | string | `"istari-identity"` | Secret name. The secret should contain the environment variables required by the service. |
-| identity.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the identity service account and, when the chart generates the first admin's password, to the first-admin hook's service account (`<release>-identity-local-admin-bootstrap`). A cloud identity binding that names a service account must allow both. |
+| identity.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account, and to the first-admin hook's service account when the chart generates the first admin's password. |
 | identity.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | identity.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
 | identity.tag | string | `"2.5.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | identity.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
-| identity.trustedProxies | list | `[]` | IP addresses or CIDR ranges of the proxies in front of identity-service, such as the API gateway's pods and the ingress controller in front of it. identity-service trusts their `X-Forwarded-For` to find each client's address for its per-address sign-in limit. Required with `identity.oidc.provider: local`; use `127.0.0.1` when clients connect to identity-service directly. Behind an Istio sidecar the list must include `127.0.0.6`, or every client shares one sign-in limit. Left empty, behind the chart's API gateway every client shares one sign-in limit, and with `identity.ingress`, `identity.virtualService` or an Istio sidecar identity-service believes any `X-Forwarded-For` a client sends. See [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit). |
+| identity.trustedProxies | list | `[]` | IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in limit. Required with `local`; see [Client addresses and the sign-in limit](#client-addresses-and-the-sign-in-limit). |
 | identity.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | identity.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
 | identity.virtualService.gateways | list | `[]` | `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only. |
