@@ -664,8 +664,7 @@ identity:
   # configuration supplied through Secrets and application defaults. Nonempty fields emit explicit
   # environment variables and override same-named Secret entries; identity.env takes precedence.
   # Keep client secrets and private keys in identity.secretName or identity.extraEnvSecrets.
-  # The chart validates provider and authentication-method names; Identity Service validates
-  # provider-specific configuration at startup, including configuration supplied through Secrets.
+  # Identity Service validates these at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
     # -- Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`,
@@ -675,7 +674,7 @@ identity:
     issuer: ""
     # -- Client ID registered for identity at the upstream IdP.
     clientId: ""
-    # -- Client auth method at the IdP token endpoint (validated): `private_key_jwt` (needs `..._OIDC_PRIVATE_KEY` in the Secret), `client_secret_basic`, or `client_secret_post` (both need `..._OIDC_CLIENT_SECRET` in the Secret).
+    # -- Client auth method at the IdP token endpoint: `private_key_jwt` (needs `..._OIDC_PRIVATE_KEY` in the Secret), `client_secret_basic`, or `client_secret_post` (both need `..._OIDC_CLIENT_SECRET` in the Secret).
     clientAuthMethod: ""
     # -- Space-separated OIDC scopes to request. Empty adds no chart override; Secrets or Identity Service determine the scopes. Use the scopes required by your provider configuration.
     scopes: ""

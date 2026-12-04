@@ -10,19 +10,13 @@ OIDC_PRIVATE_KEY).
 
 Reads the identity.oidc.* fields directly — values.yaml is the source of truth
 for their defaults (per AGENTS.md), so the template adds no fallbacks of its own.
-Each field emits only when non-empty, so an empty block adds nothing. provider
-and clientAuthMethod are validated against the supported enums, so a typo fails
-`helm template` rather than the running pod. What a provider requires of the
-other fields (Entra's, for one) is left to identity-service, which checks it at
-startup.
+Each field emits only when non-empty, so an empty block adds nothing. The values
+pass through unchecked: identity-service validates them at startup and reports
+every bad one.
 */}}
 {{- define "identity.oidcEnv" -}}
 {{- $oidc := .oidc -}}
-{{- $provider := $oidc.provider -}}
-{{- if and $provider (not (has $provider (list "local" "zitadel" "keycloak" "entra" "okta" "pingfederate" "lastwall" "google"))) }}{{- fail (printf "identity.oidc.provider must be one of local, zitadel, keycloak, entra, okta, pingfederate, lastwall, google, got %q" $provider) }}{{- end }}
-{{- $authMethod := $oidc.clientAuthMethod -}}
-{{- if and $authMethod (not (has $authMethod (list "private_key_jwt" "client_secret_basic" "client_secret_post"))) }}{{- fail (printf "identity.oidc.clientAuthMethod must be one of private_key_jwt, client_secret_basic, client_secret_post, got %q" $authMethod) }}{{- end }}
-{{- with $provider }}
+{{- with $oidc.provider }}
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER
   value: {{ . | quote }}
 {{- end }}
@@ -34,7 +28,7 @@ startup.
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_CLIENT_ID
   value: {{ . | quote }}
 {{- end }}
-{{- with $authMethod }}
+{{- with $oidc.clientAuthMethod }}
 - name: ISTARI_DIGITAL_IDENTITY_SERVICE_OIDC_CLIENT_AUTH_METHOD
   value: {{ . | quote }}
 {{- end }}
