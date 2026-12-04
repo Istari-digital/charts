@@ -846,9 +846,6 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
-  # -- IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts for its per-address sign-in
-  # limit. Required with `local`; see [Installing with no identity provider](#installing-with-no-identity-provider).
-  trustedProxies: []
   # -- Local accounts, used only with `identity.oidc.provider: local`.
   # @default -- (see fields below)
   localAccounts:
