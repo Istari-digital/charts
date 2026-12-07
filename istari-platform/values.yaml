@@ -1313,7 +1313,7 @@ nats:
       # -- Config-reloader image repository. Defaults to the Chainguard FIPS variant.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-server-config-reloader-fips"
       # -- Config-reloader image tag.
-      tag: "0.24.0"
+      tag: "0.25.0"
   promExporter:
     # -- Deploy the NATS Prometheus exporter sidecar. Enable when scraping NATS metrics via a PodMonitor/ServiceMonitor.
     enabled: false
