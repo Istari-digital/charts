@@ -666,7 +666,7 @@ identity:
   # provider-specific configuration at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
-    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override.
+    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider.
     provider: ""
     # -- Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup.
     issuer: ""
