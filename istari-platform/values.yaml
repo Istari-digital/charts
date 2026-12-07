@@ -1298,7 +1298,7 @@ nats:
       # -- NATS server image repository. Defaults to the Chainguard FIPS variant in the Istari customer-docker JFrog repo.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-fips"
       # -- NATS server image tag.
-      tag: "2.15.1"
+      tag: "2.15.3"
     # -- Container env. The `NATS_AUTH_TOKEN` value is wired to the user-managed Secret (default: `istari-nats` / key `NATS_AUTH_TOKEN`). Override `secretKeyRef.name` and `secretKeyRef.key` if your Secret uses a different name or key.
     env:
       NATS_AUTH_TOKEN:
@@ -1321,7 +1321,7 @@ nats:
       # -- Prometheus exporter image repository. Defaults to the Chainguard FIPS variant.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/prometheus-nats-exporter-fips"
       # -- Prometheus exporter image tag.
-      tag: "0.20.2"
+      tag: "0.20.3"
   natsBox:
     # -- Deploy the `nats-box` utility container (lightweight client for debugging from inside the cluster).
     enabled: true
@@ -1330,7 +1330,7 @@ nats:
         # -- nats-box image repository. Defaults to the Chainguard FIPS variant.
         repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-box-fips"
         # -- nats-box image tag.
-        tag: "0.20.0"
+        tag: "0.20.2"
   statefulSet:
     merge:
       spec:
