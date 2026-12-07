@@ -1,6 +1,7 @@
 output "secret_file" {
   value = templatefile("${path.module}/secrets.yaml.tftpl", {
-    common_domain                        = var.zitadel_insecure ? "http://${var.zitadel_domain}:${var.zitadel_port}" : "https://${var.zitadel_domain}"
+    # Zitadel's issuer URL leaves out the port only for HTTPS on 443.
+    common_domain                        = var.zitadel_insecure ? "http://${var.zitadel_domain}:${var.zitadel_port}" : var.zitadel_port == 443 ? "https://${var.zitadel_domain}" : "https://${var.zitadel_domain}:${var.zitadel_port}"
     fe_zitadel_client_id                 = zitadel_application_oidc.istari_frontend_service.client_id
     identity_service_base_url            = var.identity_service_base_url
     identity_service_zitadel_client_id   = zitadel_application_oidc.identity-service.client_id
