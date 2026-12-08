@@ -1,0 +1,101 @@
+{{- $serviceValues := .Values.embedder -}}
+{{- $registryValues := .Values.fileservice -}}
+{{- if $serviceValues.enabled }}
+{{- if not $registryValues.enabled }}
+{{- fail "embedder.enabled requires fileservice.enabled: the embedder only serves the registry's semantic search. Set embedder.enabled to false, or fileservice.enabled to true." }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "embedder.fullname" . | quote }}
+  labels:
+    {{- include "embedder.labels" . | nindent 4 }}
+  {{- with $serviceValues.deploymentAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ $serviceValues.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "embedder.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with $serviceValues.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "embedder.labels" . | nindent 8 }}
+        {{- with $serviceValues.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      # Text in, vectors out: the embedder calls nothing, so it gets no API token.
+      automountServiceAccountToken: false
+      {{- with $serviceValues.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with default .Values.imagePullSecrets $registryValues.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+      containers:
+      - name: "embedder"
+        {{- with $serviceValues.containerSecurityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- /* The registry image, started with its embedder entrypoint: the model ships inside
+        that image, so one tag keeps the registry and the vectors it stores in step. */}}
+        image: {{ printf "%s/%s:%s" $registryValues.registry $registryValues.image $registryValues.tag | quote }}
+        imagePullPolicy: {{ $registryValues.imagePullPolicy | quote }}
+        command:
+        - "python"
+        - "-m"
+        - "embedder"
+        ports:
+        - containerPort: 8000
+          name: "http"
+          protocol: "TCP"
+        {{- /* /info answers without waiting for the model, so a long indexing batch does not fail
+        the probes. */}}
+        startupProbe:
+          httpGet:
+            path: "/info"
+            port: "http"
+          periodSeconds: 2
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: "/info"
+            port: "http"
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: "/info"
+            port: "http"
+          periodSeconds: 20
+          failureThreshold: 3
+        {{- with $serviceValues.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- $extra := list (list (dict "name" "FILE_SERVICE_EMBEDDER_THREADS" "value" (toString $serviceValues.threads))) }}
+        {{- with $serviceValues.env }}{{- $extra = append $extra . }}{{- end }}
+        env:
+        {{- include "istari-platform.containerEnv" (dict "service" "registry" "subservice" "embedder" "containerName" "embedder" "otelDefaults" false "extra" $extra) | nindent 8 }}
+      {{- with $serviceValues.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $serviceValues.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $serviceValues.tolerations }}
+      tolerations:
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
+{{- end }}

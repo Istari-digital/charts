@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 9.0.0](https://img.shields.io/badge/Version-9.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
+![Version: 9.1.0](https://img.shields.io/badge/Version-9.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -121,7 +121,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-9.0.0.tgz
+CHART=istari-platform-9.1.0.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -280,6 +280,23 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 | docs.virtualService.labels | object | `{}` | Additional labels on the VirtualService (in addition to the standard docs labels). |
 | docs.volumeMounts | list | `[]` | Volume Mounts for pod containers |
 | docs.volumes | list | `[]` | Pod Volumes |
+| embedder.affinity | object | `{}` | Affinity |
+| embedder.commonLabels | object | `{}` | Additional labels to add to all of this service's resources |
+| embedder.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":65532}` | Primary container's security context |
+| embedder.deploymentAnnotations | object | `{}` | Additional annotations to add to the deployment |
+| embedder.enabled | bool | `false` | Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, restart the registry pods so the registry creates its search table (with `fileservice.migrations.runAsJob: true`, run `helm upgrade` instead). After the first enable, existing files are indexed in the background, so results fill in over time. |
+| embedder.env | list | `[]` | Extra environment variables for the embedder container |
+| embedder.networkPolicy.enabled | bool | `true` | Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. NetworkPolicies are additive: any other policy that selects the embedder pods and allows ingress also lets that traffic in, so check that none does. |
+| embedder.networkPolicy.extraIngress | list | `[]` | Extra `spec.ingress[]` rules. This policy allows nothing else in, so add a rule here for anything else that must reach the embedder pods, such as a metrics scraper reading a service-mesh sidecar. Other NetworkPolicies that select the embedder pods can still allow more; this chart does not restrict them. |
+| embedder.nodeSelector | object | `{}` | Node selector |
+| embedder.podAnnotations | object | `{}` | Additional annotations to add to pods |
+| embedder.podLabels | object | `{}` | Additional labels to add to pods |
+| embedder.podSecurityContext | object | `{"fsGroup":65532}` | Pod security context |
+| embedder.replicaCount | int | `1` | Replica count. One replica serves indexing; add replicas only for search-heavy load. |
+| embedder.resources | object | `{"limits":{"memory":"2Gi"},"requests":{"cpu":"2","memory":"2Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
+| embedder.serviceAnnotations | object | `{}` | Additional annotations to apply to the service |
+| embedder.threads | int | `2` | Model threads per replica. Keep equal to the CPU request. |
+| embedder.tolerations | list | `[]` | Tolerations |
 | fileservice.affinity | object | `{}` | Affinity |
 | fileservice.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
 | fileservice.autoscaling.enabled | bool | `false` | Enable/Disable autoscaling |
