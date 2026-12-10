@@ -26,13 +26,22 @@ stringData:
     fi
 
     terraform plan -out=/terraform/.terraform/terraform.tfplan
-    # We still need to write the state to the secret even if apply fails
-    terraform apply -parallelism=1 /terraform/.terraform/terraform.tfplan || echo "Apply failed, continuing with state update"
+    # Write out the state file if the apply fails
+    apply_status=0
+    terraform apply -parallelism=1 /terraform/.terraform/terraform.tfplan || apply_status=$?
+    if [ "$apply_status" -ne 0 ]; then
+      echo "Apply failed, continuing with state update"
+    fi
 
     # Create or update the Secret with the Terraform state
     kubectl create secret generic ${CONFIG_TERRAFORM_STATE_SECRET_NAME} --from-file=/terraform/state/terraform.tfstate --dry-run=client -o yaml | kubectl apply -f -
 
-
     terraform output -raw secret_file > /tmp/zitadel-secrets.yaml
     # This allows creation and updating of the secret in the cluster
     kubectl apply -f /tmp/zitadel-secrets.yaml
+
+    # Exit with apply status. If the apply failed the k8s job will indicate failed as well.
+    if [ "$apply_status" -ne 0 ]; then
+      echo "terraform apply failed with exit code ${apply_status}; state and secrets were saved, failing the Job"
+      exit "$apply_status"
+    fi

@@ -12,6 +12,9 @@ metadata:
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
+  # A few retries cover Zitadel or DNS not being ready yet; most failures repeat,
+  # so fail well within Helm's default hook timeout.
+  backoffLimit: 2
   template:
     metadata:
       {{- with .Values.podAnnotations }}
@@ -112,7 +115,9 @@ spec:
         {{- with .Values.volumeMounts }}
           {{- toYaml . | nindent 8 }}
         {{- end }}
-      restartPolicy: OnFailure
+      # Never, not OnFailure: each attempt gets its own pod, so its logs survive. With
+      # OnFailure, the pod is deleted when the Job hits its backoffLimit.
+      restartPolicy: Never
       automountServiceAccountToken: true
       volumes:
       - name: terraform-state
