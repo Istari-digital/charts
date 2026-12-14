@@ -2,7 +2,7 @@
 
 Upgrade notes for the istari-platform chart.
 
-## 9.2.0
+## 9.3.0
 
 The chart now gives the registry, identity, MCP and Secure Connection services the cluster-internal URL of every other service the release deploys. This changes the environment variables the chart sets for them.
 
