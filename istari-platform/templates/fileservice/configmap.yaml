@@ -29,6 +29,11 @@ data:
   OTEL_LOGS_EXPORTER: "none"
   OTEL_METRICS_EXPORTER: "none"
   {{- end }}
+  {{- if .Values.embedder.enabled }}
+  FILE_SERVICE_EMBEDDING_URL: {{ printf "http://%s" (include "embedder.fullname" .) | quote }}
+  FILE_SERVICE_EMBEDDING_INDEX_ENABLED: "true"
+  FILE_SERVICE_SEMANTIC_SEARCH_ENABLED: "true"
+  {{- end }}
   {{- if .Values.apiGateway.enabled }}
   # The registry uses this only to derive the identity URL when
   # FILE_SERVICE_IDENTITY_ROUTER_URL is unset (settings.py); an explicit
