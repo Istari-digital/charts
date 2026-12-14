@@ -139,7 +139,7 @@ Set `secureConnection.platformClient.enabled: true` to have the Secure Connectio
 Before turning it on:
 
 - Run the provisioner, in this release (`provisioner.enabled`) or a separate one (`provisioner.external`); the chart fails to render otherwise. With `provisioner.external`, set `secureConnection.platformClient.enabled` in both releases.
-- Run a Secure Connection Service image that supports signing in as a platform client, and a registry in identity-service v2 mode.
+- Run the registry in identity-service v2 mode.
 - Keep `ISTARI_DIGITAL_IDENTITY_ROUTER_ENABLED` and `ISTARI_DIGITAL_IDENTITY_ROUTER_URL` set in the service's secret or `secureConnection.env`, as they are for an agent.
 
 To switch an existing install:
@@ -642,7 +642,7 @@ Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` t
 | provisioner.secretRotationIteration | int | `1` | Increase by one to replace the credentials the provisioner generates, then restart the identity service, the registry service and MCP. See [Rotating the generated secrets](#rotating-the-generated-secrets). |
 | provisioner.secretValuePrefix | string | `"istsec_"` | Prefix for generated secrets that are free-form strings (the MCP client secret), so log masking and code scanning can recognise them. Empty for none. After changing it, restart MCP once the provisioner Job has completed. |
 | provisioner.serviceAccountAnnotations | object | `{}` | Annotations on the provisioner ServiceAccount — e.g. for a pod-identity annotation. |
-| provisioner.tag | string | `"0.7.0"` | Image tag. |
+| provisioner.tag | string | `"0.8.0"` | Image tag. |
 | provisioner.tolerations | list | `[]` | Tolerations for the provisioning Job pod. |
 | secureConnection.affinity | object | `{}` | Affinity |
 | secureConnection.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |

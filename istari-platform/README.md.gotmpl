@@ -139,7 +139,7 @@ Set `secureConnection.platformClient.enabled: true` to have the Secure Connectio
 Before turning it on:
 
 - Run the provisioner, in this release (`provisioner.enabled`) or a separate one (`provisioner.external`); the chart fails to render otherwise. With `provisioner.external`, set `secureConnection.platformClient.enabled` in both releases.
-- Run a Secure Connection Service image that supports signing in as a platform client, and a registry in identity-service v2 mode.
+- Run the registry in identity-service v2 mode.
 - Keep `ISTARI_DIGITAL_IDENTITY_ROUTER_ENABLED` and `ISTARI_DIGITAL_IDENTITY_ROUTER_URL` set in the service's secret or `secureConnection.env`, as they are for an agent.
 
 To switch an existing install:
