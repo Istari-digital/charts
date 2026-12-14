@@ -1,6 +1,6 @@
 {{- $serviceValues := .Values.identity -}}
-{{- $email := dig "localAccounts" "firstAdmin" "email" "" $serviceValues -}}
-{{- $passwordSecret := dig "localAccounts" "firstAdmin" "passwordSecret" dict $serviceValues -}}
+{{- $email := $serviceValues.localAccounts.firstAdmin.email -}}
+{{- $passwordSecret := $serviceValues.localAccounts.firstAdmin.passwordSecret -}}
 {{- if and $serviceValues.enabled $email }}
 {{- if not $serviceValues.migrations.runAsJob }}{{ fail "identity.localAccounts.firstAdmin.email requires identity.migrations.runAsJob=true: the hook that creates the first platform admin runs after the migration hook and needs its schema" }}{{ end }}
 {{- if not $passwordSecret.name }}{{ fail "identity.localAccounts.firstAdmin.passwordSecret.name is required when identity.localAccounts.firstAdmin.email is set: set it to a Secret in the release's namespace holding the first admin's password" }}{{ end }}
