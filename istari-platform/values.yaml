@@ -50,7 +50,7 @@ fileservice:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "fileservice2"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "12.0.1"
+  tag: "13.0.0"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -193,6 +193,67 @@ fileservice:
     # -- `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only.
     gateways: []
 
+# Default values for the embedder, which turns on semantic search in the registry.
+embedder:
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, restart the registry pods so the registry creates its search table (with `fileservice.migrations.runAsJob: true`, run `helm upgrade` instead). After the first enable, existing files are indexed in the background, so results fill in over time.
+  enabled: false
+  # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
+  replicaCount: 1
+  # -- Model threads per replica. Keep equal to the CPU request.
+  threads: 2
+  # -- Additional labels to add to all of this service's resources
+  commonLabels: {}
+  # -- Additional annotations to apply to the service
+  serviceAnnotations: {}
+  # -- Additional annotations to add to the deployment
+  deploymentAnnotations: {}
+  # -- Additional annotations to add to pods
+  podAnnotations: {}
+  # -- Additional labels to add to pods
+  podLabels: {}
+  # -- Pod security context
+  podSecurityContext:
+    fsGroup: 65532
+  # -- Primary container's security context
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+    readOnlyRootFilesystem: false
+    runAsNonRoot: true
+    runAsUser: 65532
+  # -- Extra environment variables for the embedder container
+  env: []
+  # -- Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request.
+  resources:
+    requests:
+      cpu: "2"
+      memory: 2Gi
+    limits:
+      memory: 2Gi
+  networkPolicy:
+    # -- Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. NetworkPolicies are additive: any other policy that selects the embedder pods and allows ingress also lets that traffic in, so check that none does.
+    enabled: true
+    # -- Extra `spec.ingress[]` rules. This policy allows nothing else in, so add a rule here for anything else that must reach the embedder pods, such as a metrics scraper reading a service-mesh sidecar. Other NetworkPolicies that select the embedder pods can still allow more; this chart does not restrict them.
+    extraIngress: []
+    # - from:
+    #   - namespaceSelector:
+    #       matchLabels:
+    #         kubernetes.io/metadata.name: monitoring
+    #     podSelector:
+    #       matchLabels:
+    #         app.kubernetes.io/name: prometheus
+    #   ports:
+    #   - protocol: TCP
+    #     port: 15020
+  # -- Tolerations
+  tolerations: []
+  # -- Node selector
+  nodeSelector: {}
+  # -- Affinity
+  affinity: {}
+
 # Default values for Frontend.
 frontend:
   # -- Enable / Disable the whole deployment
@@ -202,7 +263,7 @@ frontend:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "frontend-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "9.0.2"
+  tag: "9.3.0"
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -350,7 +411,7 @@ mcp:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "mcp-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "0.10.0"
+  tag: "1.0.0"
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -496,7 +557,7 @@ secureConnection:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "secure-connection-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "12.0.1"
+  tag: "13.0.0"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -653,7 +714,7 @@ identity:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "identity-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "2.4.0"
+  tag: "3.0.0"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -666,7 +727,7 @@ identity:
   # provider-specific configuration at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
-    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override.
+    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider.
     provider: ""
     # -- Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup.
     issuer: ""
@@ -896,7 +957,7 @@ provisioner:
   # -- Image name.
   image: "provisioner"
   # -- Image tag.
-  tag: "0.6.1"
+  tag: "0.7.0"
   # -- Image pull policy.
   imagePullPolicy: IfNotPresent
   # -- Image pull secrets for the provisioning Job pod. When empty, the chart-wide `imagePullSecrets` apply.
@@ -1120,7 +1181,7 @@ apiGateway:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image. Defaults to the Chainguard FIPS Caddy variant in the Istari customer-docker JFrog repo, pulled with the same credentials as the rest of the chart. The `istaridigital.com/` path segment is part of the repository path — not a typo.
   image: "istaridigital.com/caddy-fips"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "2.11.7"
+  tag: "2.11.9"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
@@ -1298,7 +1359,7 @@ nats:
       # -- NATS server image repository. Defaults to the Chainguard FIPS variant in the Istari customer-docker JFrog repo.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-fips"
       # -- NATS server image tag.
-      tag: "2.15.1"
+      tag: "2.15.3"
     # -- Container env. The `NATS_AUTH_TOKEN` value is wired to the user-managed Secret (default: `istari-nats` / key `NATS_AUTH_TOKEN`). Override `secretKeyRef.name` and `secretKeyRef.key` if your Secret uses a different name or key.
     env:
       NATS_AUTH_TOKEN:
@@ -1313,7 +1374,7 @@ nats:
       # -- Config-reloader image repository. Defaults to the Chainguard FIPS variant.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-server-config-reloader-fips"
       # -- Config-reloader image tag.
-      tag: "0.24.0"
+      tag: "0.25.0"
   promExporter:
     # -- Deploy the NATS Prometheus exporter sidecar. Enable when scraping NATS metrics via a PodMonitor/ServiceMonitor.
     enabled: false
@@ -1321,7 +1382,7 @@ nats:
       # -- Prometheus exporter image repository. Defaults to the Chainguard FIPS variant.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/prometheus-nats-exporter-fips"
       # -- Prometheus exporter image tag.
-      tag: "0.20.2"
+      tag: "0.20.3"
   natsBox:
     # -- Deploy the `nats-box` utility container (lightweight client for debugging from inside the cluster).
     enabled: true
@@ -1330,7 +1391,7 @@ nats:
         # -- nats-box image repository. Defaults to the Chainguard FIPS variant.
         repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-box-fips"
         # -- nats-box image tag.
-        tag: "0.20.0"
+        tag: "0.20.2"
   statefulSet:
     merge:
       spec:
