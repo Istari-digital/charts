@@ -28,6 +28,11 @@ data:
   OTEL_LOGS_EXPORTER: "none"
   OTEL_METRICS_EXPORTER: "none"
   {{- end }}
+  {{- if .Values.embedder.enabled }}
+  FILE_SERVICE_EMBEDDING_URL: {{ printf "http://%s" (include "embedder.fullname" .) | quote }}
+  FILE_SERVICE_EMBEDDING_INDEX_ENABLED: "true"
+  FILE_SERVICE_SEMANTIC_SEARCH_ENABLED: "true"
+  {{- end }}
   {{- if .Values.apiGateway.enabled }}
   # The platform-wide identity toggle, rendered in BOTH polarities. The registry reads
   # it as a tri-state (settings.py): unset leaves the deprecated
