@@ -41,6 +41,12 @@ configurator:
   # ... more configuration ...
 ```
 
+## Upgrading to 1.13.0
+
+Upgrade this chart before you deploy an identity-service release that requires a sign-in provider. After the upgrade completes, the `zitadel-identity-service-env` Secret sets the provider to `zitadel`. A Zitadel installation needs no values change.
+
+If `override.enabled` replaces this chart's Terraform plan, make sure the Secret your plan writes sets the identity-service sign-in provider to `zitadel` before that rollout.
+
 ## Uninstall
 ```sh
 helm uninstall istari-zitadel-configurator
