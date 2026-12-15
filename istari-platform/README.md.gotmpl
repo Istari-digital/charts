@@ -187,7 +187,13 @@ SpiceDB is off unless `spicedb.enabled` is `true`. Leave that key in the file. `
 
 Before turning the flag on, create a Secret named by `spicedb.cluster.secretName` (default `spicedb`) with keys `preshared_key` and `datastore_uri`, and point `datastore_uri` at Postgres you already run. The operator image is `spicedb-operator.image`. The cluster image is `spicedb.cluster.image`.
 
-`spicedb.cluster.flags` go to the deployment and the migrate job. `spicedb.cluster.deploymentFlags` go to the deployment only. The defaults disable the release check and the telemetry phone-home. Do not set `--dispatch-upstream-addr`. Add further changes, including Istari-only labels, through `spicedb.cluster.patches`.
+`spicedb.cluster.flags` go to the deployment and the migrate job. The default is `--skip-release-check=true`, because the check dials out. `spicedb.cluster.deploymentFlags` go to the deployment only. The default is `--telemetry-endpoint=`, which stops the phone-home. Do not set `--dispatch-upstream-addr`. The install doc's advanced example still has `spicedb:50053`, and that address is the ClusterIP. Our clusters removed it on 2026-06-12 after replicas reset connections. `--datastore-revision-quantization-interval` is not a default. It is serve-only, the migrate job rejects it, and it belongs in `deploymentFlags` when you want that cache window.
+
+`logLevel` allows `trace`, `debug`, `info`, `warn`, and `error`. The default is `info`.
+
+`spicedb.cluster.labels` are applied to the SpiceDBCluster, the Service, the ServiceAccount, and the Deployment. The Deployment pod also gets `sidecar.istio.io/inject: "true"` unless that key is already in `labels`. `spicedb.cluster.migrateLabels` are applied to the migrate Job, and that pod's inject label is always `"false"`. Change either map to change the labels. Add a label this chart does not know about, or any other patch, through `spicedb.cluster.patches`.
+
+An empty `spicedb.cluster.imagePullSecrets` uses the chart-wide `imagePullSecrets`. The operator chart cannot do that: `spicedb-operator.imagePullSecrets` is its own list, and it has to be set again if the chart-wide secret is renamed. `spicedb.cluster.resources` overrides the deployment container resources. Empty leaves the operator default.
 
 The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.installCRDs` is `true`. Setting `spicedb.enabled` back to `false` removes the operator and that CRD. Kubernetes then deletes the `SpiceDBCluster` objects.
 

@@ -1626,29 +1626,35 @@ spicedb:
       repository: istaridigital.jfrog.io/remote-docker-chainguard/istaridigital.com/spicedb-fips
       # -- SpiceDB image tag.
       tag: v1.56.2
-    # -- Labels on the SpiceDBCluster. These match the install doc. Datadog and other Istari-only labels go in `patches`.
+    # -- Labels on the SpiceDBCluster, the Service, the ServiceAccount, and the Deployment. The Deployment pod also gets `sidecar.istio.io/inject: "true"` unless you set that key here. Datadog and other Istari-only labels go in `patches`.
     labels:
       app: spicedb
       app.kubernetes.io/component: spicedb
       app.kubernetes.io/instance: spicedb
       app.kubernetes.io/managed-by: spicedb-operator
       app.kubernetes.io/name: spicedb
-    # -- Pull secrets on the SpiceDB ServiceAccount. An empty list uses the chart-wide `imagePullSecrets`. Same `{name: ...}` shape the operator chart uses.
-    imagePullSecrets:
-    - name: docker-pull-secret
-    # -- Flags for both the deployment and the migrate job. The release check dials out, so it stays off.
+    # -- Labels on the migrate Job. The pod label `sidecar.istio.io/inject` is always `"false"`.
+    migrateLabels:
+      app: spicedb-migrate
+      app.kubernetes.io/component: spicedb-migrate
+      app.kubernetes.io/instance: spicedb-migrate
+      app.kubernetes.io/managed-by: spicedb-operator
+      app.kubernetes.io/name: spicedb
+    # -- Pull secrets on the SpiceDB ServiceAccount. Empty uses the chart-wide `imagePullSecrets`. Same `{name: ...}` shape the operator chart uses.
+    imagePullSecrets: []
+    # -- Flags for both the deployment and the migrate job. `--skip-release-check=true` stays on: the check dials out, the operator lags the latest SpiceDB release, and a customer may have no internet.
     flags:
     - --skip-release-check=true
-    # -- Flags for the deployment only. The migrate job rejects serve-only flags. Do not add `--dispatch-upstream-addr`. `--datastore-revision-quantization-interval` is optional tuning and stays off unless you set it here.
+    # -- Flags for the deployment only. The migrate job rejects serve-only flags. Do not add `--dispatch-upstream-addr` (the install doc's advanced example still has it; our clusters removed it after the 2026-06-09 GOAWAY incident). `--datastore-revision-quantization-interval` is a serve-only cache window used on some of our environments and stays off unless you add it here. `--telemetry-endpoint=` stops the phone-home to telemetry.authzed.com.
     deploymentFlags:
     - --telemetry-endpoint=
     # -- Env vars on the SpiceDB deployment container.
     env: []
     # -- Env vars on the migrate job container.
     migrateEnv: []
-    # -- Resources for the SpiceDB deployment container. Empty leaves the operator default.
+    # -- Resources for the SpiceDB deployment container. Empty leaves the operator default. Set `requests` and `limits` here to override them.
     resources: {}
-    # -- Extra patches appended after the chart's Service, ServiceAccount, Deployment, and Job patches.
+    # -- Extra patches appended after the chart's Service, ServiceAccount, Deployment, and Job patches. This is how you add a change the chart does not ship, including Istari-only labels.
     patches: []
 
 # Passed through to the `spicedb-operator` subchart. The key matches the dependency name.
@@ -1661,6 +1667,6 @@ spicedb-operator:
     repository: istaridigital.jfrog.io/remote-docker-chainguard/istaridigital.com/spicedb-operator-fips
     # -- SpiceDB operator image tag.
     tag: v1.27.0
-  # -- Pull secrets for the operator. A list of `{name: ...}`, not a list of strings. Defaults to the chart-wide `docker-pull-secret` because the subchart cannot inherit `imagePullSecrets`.
+  # -- Pull secrets for the operator Deployment. A list of `{name: ...}`, not a list of strings. Operator chart 2.8.0 reads this field and does not read the parent `imagePullSecrets` or `global`, so a renamed chart-wide secret has to be copied here. The default matches that secret.
   imagePullSecrets:
   - name: docker-pull-secret

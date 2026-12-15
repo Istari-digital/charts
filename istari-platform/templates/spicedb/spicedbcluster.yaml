@@ -3,13 +3,21 @@
 {{- if not $pullSecrets -}}
 {{- $pullSecrets = .Values.imagePullSecrets -}}
 {{- end -}}
+{{- $labels := .Values.spicedb.cluster.labels | default dict -}}
+{{- $podLabels := deepCopy $labels -}}
+{{- if not (hasKey $podLabels "sidecar.istio.io/inject") -}}
+{{- $_ := set $podLabels "sidecar.istio.io/inject" "true" -}}
+{{- end -}}
+{{- $migrateLabels := .Values.spicedb.cluster.migrateLabels | default dict -}}
+{{- $migratePodLabels := deepCopy $migrateLabels -}}
+{{- $_ := set $migratePodLabels "sidecar.istio.io/inject" "false" -}}
 apiVersion: authzed.com/v1alpha1
 kind: SpiceDBCluster
 metadata:
   name: spicedb
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- toYaml .Values.spicedb.cluster.labels | nindent 4 }}
+    {{- toYaml $labels | nindent 4 }}
 spec:
   secretName: {{ .Values.spicedb.cluster.secretName | quote }}
   config:
@@ -22,7 +30,11 @@ spec:
   - kind: Service
     # This will have no impact if Istio isn't installed.
     # It instructs Istio to use gRPC with the SpiceDB dispatch port (50053).
+    # https://github.com/authzed/spicedb-operator/issues/266
     patch:
+      metadata:
+        labels:
+          {{- toYaml $labels | nindent 10 }}
       spec:
         ports:
         - name: dispatch
@@ -30,19 +42,37 @@ spec:
           targetPort: 50053
           appProtocol: grpc
   - kind: ServiceAccount
+    # Needed when the cluster image is in a private registry.
+    # An empty spicedb.cluster.imagePullSecrets uses the chart-wide imagePullSecrets.
     patch:
+      metadata:
+        labels:
+          {{- toYaml $labels | nindent 10 }}
       imagePullSecrets:
         {{- toYaml $pullSecrets | nindent 8 }}
   - kind: Deployment
     patch:
+      metadata:
+        labels:
+          {{- toYaml $labels | nindent 10 }}
       spec:
         template:
+          metadata:
+            labels:
+              {{- toYaml $podLabels | nindent 14 }}
           spec:
             containers:
             - name: spicedb
-              # Do not set --dispatch-upstream-addr. The operator injects a per-pod
-              # kubernetes:// address, and a ClusterIP VIP causes GOAWAY (incident 2026-06-09).
+              # --skip-release-check=true is on flags, so this container and the migrate
+              # job both get it. The check dials out, the operator lags the latest SpiceDB
+              # release, and a customer may have no internet.
+              # Do not add --dispatch-upstream-addr. The install doc's advanced example still
+              # sets spicedb:50053. That pins dispatch to the ClusterIP, and replicas then
+              # reset connections (GOAWAY, 2026-06-09). The operator injects a per-pod
+              # kubernetes:// address. Our clusters stopped setting the flag on 2026-06-12.
               # --telemetry-endpoint= is serve-only. The migrate job rejects it.
+              # --datastore-revision-quantization-interval is not set. It is a serve-only
+              # cache window. Add it here, via deploymentFlags, only if you want that trade.
               args:
                 {{- concat .Values.spicedb.cluster.deploymentFlags .Values.spicedb.cluster.flags | toYaml | nindent 16 }}
               {{- with .Values.spicedb.cluster.resources }}
@@ -55,14 +85,17 @@ spec:
               {{- end }}
   - kind: Job
     patch:
+      metadata:
+        labels:
+          {{- toYaml $migrateLabels | nindent 10 }}
       spec:
         template:
           metadata:
+            # This label will have no impact if Istio isn't installed.
+            # We disable Istio here because the spicedb-migrate pod sometimes has trouble shutting down
+            # when it is enabled, and traffic from this pod is egress to RDS, not intra-cluster.
             labels:
-              # This label will have no impact if Istio isn't installed.
-              # We disable Istio here because the spicedb-migrate pod sometimes has trouble shutting down
-              # when it is enabled, and traffic from this pod is egress to RDS, not intra-cluster.
-              sidecar.istio.io/inject: "false"
+              {{- toYaml $migratePodLabels | nindent 14 }}
           spec:
             containers:
             - name: migrate
@@ -72,7 +105,7 @@ spec:
               env:
                 {{- toYaml . | nindent 16 }}
               {{- end }}
-  {{ with .Values.spicedb.cluster.patches }}
+  {{- with .Values.spicedb.cluster.patches }}
   {{- toYaml . | nindent 2 }}
   {{- end }}
 {{- end }}
