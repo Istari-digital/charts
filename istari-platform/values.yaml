@@ -18,9 +18,9 @@ nameOverride: ""
 # @default -- (see fields below)
 common:
   # -- **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API
-  # gateway and mcp hosts default to subdomains of it. Drives the `ISTARI_DIGITAL_API_URL` the
-  # services receive and the OIDC redirect URIs the provisioner registers. The chart fails to render
-  # with an empty value, since every platform host and URL derives from it.
+  # gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect
+  # URIs on it. The chart fails to render with an empty value, since every platform host and URL
+  # derives from it.
   mainFqdn: ""
   # -- Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the
   # default, `api.<mainFqdn>`.
@@ -50,7 +50,7 @@ fileservice:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "fileservice2"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "12.0.1"
+  tag: "13.1.0"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -193,6 +193,67 @@ fileservice:
     # -- `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only.
     gateways: []
 
+# Default values for the embedder, which turns on semantic search in the registry.
+embedder:
+  # -- Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, restart the registry pods so the registry creates its search table (with `fileservice.migrations.runAsJob: true`, run `helm upgrade` instead). After the first enable, existing files are indexed in the background, so results fill in over time.
+  enabled: false
+  # -- Replica count. One replica serves indexing; add replicas only for search-heavy load.
+  replicaCount: 1
+  # -- Model threads per replica. Keep equal to the CPU request.
+  threads: 2
+  # -- Additional labels to add to all of this service's resources
+  commonLabels: {}
+  # -- Additional annotations to apply to the service
+  serviceAnnotations: {}
+  # -- Additional annotations to add to the deployment
+  deploymentAnnotations: {}
+  # -- Additional annotations to add to pods
+  podAnnotations: {}
+  # -- Additional labels to add to pods
+  podLabels: {}
+  # -- Pod security context
+  podSecurityContext:
+    fsGroup: 65532
+  # -- Primary container's security context
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+      - ALL
+    readOnlyRootFilesystem: false
+    runAsNonRoot: true
+    runAsUser: 65532
+  # -- Extra environment variables for the embedder container
+  env: []
+  # -- Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request.
+  resources:
+    requests:
+      cpu: "2"
+      memory: 2Gi
+    limits:
+      memory: 2Gi
+  networkPolicy:
+    # -- Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. NetworkPolicies are additive: any other policy that selects the embedder pods and allows ingress also lets that traffic in, so check that none does.
+    enabled: true
+    # -- Extra `spec.ingress[]` rules. This policy allows nothing else in, so add a rule here for anything else that must reach the embedder pods, such as a metrics scraper reading a service-mesh sidecar. Other NetworkPolicies that select the embedder pods can still allow more; this chart does not restrict them.
+    extraIngress: []
+    # - from:
+    #   - namespaceSelector:
+    #       matchLabels:
+    #         kubernetes.io/metadata.name: monitoring
+    #     podSelector:
+    #       matchLabels:
+    #         app.kubernetes.io/name: prometheus
+    #   ports:
+    #   - protocol: TCP
+    #     port: 15020
+  # -- Tolerations
+  tolerations: []
+  # -- Node selector
+  nodeSelector: {}
+  # -- Affinity
+  affinity: {}
+
 # Default values for Frontend.
 frontend:
   # -- Enable / Disable the whole deployment
@@ -202,7 +263,7 @@ frontend:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "frontend-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "9.0.2"
+  tag: "9.3.1"
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -350,11 +411,10 @@ mcp:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "mcp-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "0.10.0"
+  tag: "1.0.1"
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.
-  # Note that a ConfigMap is also automatically created & used with the correct value for ISTARI_DIGITAL_REGISTRY_SERVICE_URL
   secretName: istari-mcp
   # -- Extra ConfigMaps whose entries become environment variables (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
@@ -491,12 +551,15 @@ mcp:
 secureConnection:
   # -- Enable / Disable the whole deployment
   enabled: false
+  identityRouter:
+    # -- Whether the Secure Connection Service gets its token from identity-service, through the API gateway, instead of from Zitadel. Turn it on with any `identity.oidc.provider` other than `zitadel`.
+    enabled: false
   # -- Registry URL for images. The combination of registry, image, and tag will be used to pull the image.
   registry: "istaridigital.jfrog.io/customer-docker"
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "secure-connection-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "12.0.1"
+  tag: "13.1.0"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -653,7 +716,7 @@ identity:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
   image: "identity-service"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "2.4.0"
+  tag: "3.0.1"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
   # -- Secret name. The secret should contain the environment variables required by the service.
@@ -666,7 +729,7 @@ identity:
   # provider-specific configuration at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
-    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override.
+    # -- Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider.
     provider: ""
     # -- Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup.
     issuer: ""
@@ -845,6 +908,31 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
+  # -- A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`.
+  # Turn it on when `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env` includes the pod network. Requires a CNI that
+  # enforces NetworkPolicy.
+  # @default -- (see fields below)
+  networkPolicy:
+    # -- Create the NetworkPolicy.
+    enabled: false
+    # -- Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service.
+    extraIngress: []
+  # -- Local accounts, used only with `identity.oidc.provider: local`.
+  # @default -- (see fields below)
+  localAccounts:
+    # -- The first platform admin, created as a local account on a new install. See
+    # [Installing with no identity provider](#installing-with-no-identity-provider).
+    # @default -- (see fields below)
+    firstAdmin:
+      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
+      email: ""
+      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
+      # @default -- (see fields below)
+      passwordSecret:
+        # -- Name of the Secret.
+        name: ""
+        # -- Key in the Secret.
+        key: password
   # Ingress -- optional Kubernetes Ingress for this service.
   ingress:
     # -- Create a Kubernetes Ingress for this service. The cluster must have an Ingress controller (nginx, ALB / EKS Auto Mode, GCE, Traefik, etc.) that watches the chosen IngressClass.
@@ -896,7 +984,7 @@ provisioner:
   # -- Image name.
   image: "provisioner"
   # -- Image tag.
-  tag: "0.6.1"
+  tag: "0.7.0"
   # -- Image pull policy.
   imagePullPolicy: IfNotPresent
   # -- Image pull secrets for the provisioning Job pod. When empty, the chart-wide `imagePullSecrets` apply.
@@ -918,8 +1006,9 @@ provisioner:
   # [Rotating the generated secrets](#rotating-the-generated-secrets).
   secretRotationIteration: 1
   # -- Prefix for generated secrets that are free-form strings (the MCP client secret), so log
-  # masking and code scanning can recognise them. Empty for none.
-  secretValuePrefix: ""
+  # masking and code scanning can recognise them. Empty for none. After changing it, restart MCP
+  # once the provisioner Job has completed.
+  secretValuePrefix: "istsec_"
   # -- Extra environment variables for the provisioner container.
   env: []
   # -- Extra secrets to mount (via `envFrom`) into the provisioner container.
@@ -943,8 +1032,13 @@ provisioner:
   commonLabels: {}
   # -- Annotations for the provisioning Job Pod template only — the chart defaults `sidecar.istio.io/inject: "false"` here so these one-shot Job pods do not get a (never-exiting) Istio sidecar; your entries merge over that default, so set it to `"true"` to re-enable injection.
   podAnnotations: {}
-  # -- Resources for the provisioner container.
-  resources: {}
+  # -- Resource requests/limits for the provisioner Job.
+  resources:
+    requests:
+      cpu: "1"
+      memory: 512Mi
+    limits:
+      memory: 512Mi
   # -- Node selector for the provisioning Job pod.
   nodeSelector: {}
   # -- Affinity for the provisioning Job pod.
@@ -1114,9 +1208,12 @@ apiGateway:
   # -- Image name. The combination of registry, image, and tag will be used to pull the image. Defaults to the Chainguard FIPS Caddy variant in the Istari customer-docker JFrog repo, pulled with the same credentials as the rest of the chart. The `istaridigital.com/` path segment is part of the repository path — not a typo.
   image: "istaridigital.com/caddy-fips"
   # -- Image tag. The combination of registry, image, and tag will be used to pull the image.
-  tag: "2.11.7"
+  tag: "2.11.9"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
+  # -- IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load
+  # balancer, whose `X-Forwarded-For` it keeps. See [Installing with no identity provider](#installing-with-no-identity-provider).
+  trustedProxies: []
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
   # -- Names of Kubernetes Secrets whose keys become environment variables in the proxy container. Not needed for a standard deployment. (Unlike the other services, the API Gateway has no separate `secretName` — this list is the only Secret mechanism.)
@@ -1292,7 +1389,7 @@ nats:
       # -- NATS server image repository. Defaults to the Chainguard FIPS variant in the Istari customer-docker JFrog repo.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-fips"
       # -- NATS server image tag.
-      tag: "2.15.1"
+      tag: "2.15.3"
     # -- Container env. The `NATS_AUTH_TOKEN` value is wired to the user-managed Secret (default: `istari-nats` / key `NATS_AUTH_TOKEN`). Override `secretKeyRef.name` and `secretKeyRef.key` if your Secret uses a different name or key.
     env:
       NATS_AUTH_TOKEN:
@@ -1307,7 +1404,7 @@ nats:
       # -- Config-reloader image repository. Defaults to the Chainguard FIPS variant.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-server-config-reloader-fips"
       # -- Config-reloader image tag.
-      tag: "0.24.0"
+      tag: "0.25.0"
   promExporter:
     # -- Deploy the NATS Prometheus exporter sidecar. Enable when scraping NATS metrics via a PodMonitor/ServiceMonitor.
     enabled: false
@@ -1315,7 +1412,7 @@ nats:
       # -- Prometheus exporter image repository. Defaults to the Chainguard FIPS variant.
       repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/prometheus-nats-exporter-fips"
       # -- Prometheus exporter image tag.
-      tag: "0.20.2"
+      tag: "0.20.3"
   natsBox:
     # -- Deploy the `nats-box` utility container (lightweight client for debugging from inside the cluster).
     enabled: true
@@ -1324,7 +1421,7 @@ nats:
         # -- nats-box image repository. Defaults to the Chainguard FIPS variant.
         repository: "istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-box-fips"
         # -- nats-box image tag.
-        tag: "0.20.0"
+        tag: "0.20.2"
   statefulSet:
     merge:
       spec:
@@ -1492,115 +1589,6 @@ jaeger:
     storageClassName: ""
     # -- Additional annotations for the Badger PVC.
     annotations: {}
-
-# Optional dgraph-sec database deployment. Configured as a Helm subchart (Istari-digital/charts/dgraph-sec).
-#
-# When `dgraph-sec.enabled: true`, this chart deploys dgraph-sec in-cluster. ACL secrets, S3 backup
-# buckets, and Pod Identity are provisioned outside this chart (in the `istari` namespace) before install.
-#
-# Every key under `dgraph-sec:` here is passed directly to the dgraph-sec subchart. See
-# https://github.com/Istari-digital/charts/blob/main/dgraph-sec/values.yaml for the full values schema
-# and configuration options.
-dgraph-sec:
-  # -- Enable / Disable the dgraph-sec subchart. When `false`, the subchart is not rendered at all.
-  enabled: false
-  # -- Override the resource name prefix. Production uses `dgraph-sec` so Services are `dgraph-sec-alpha`, etc.
-  fullnameOverride: "dgraph-sec"
-  imagePullSecrets:
-  - name: docker-pull-secret
-  image:
-    registry: istaridigital.jfrog.io
-    repository: main-docker-local/dgraph-sec
-    tag: v25.3.7-sec.0.2.2
-  preUpgradeHook:
-    enabled: false
-  zero:
-    replicaCount: 3
-    logLevel: normal
-    shardReplicaCount: 3
-    antiAffinity: hard
-    # -- Node selector for zero pod scheduling.
-    nodeSelector: {}
-    # -- Tolerations for zero pod scheduling.
-    tolerations: []
-    resources:
-      requests:
-        cpu: 500m
-        memory: 2Gi
-      limits:
-        memory: 2Gi
-    persistence:
-      # -- Enable persistent storage for zero data.
-      enabled: false
-      # Example when enabling persistence:
-      # size: 32Gi
-      # storageClass: ""
-      # persistentVolumeClaimRetentionPolicy:
-      #   whenDeleted: Delete  # or Retain
-      #   whenScaled: Delete    # or Retain
-  alpha:
-    replicaCount: 3
-    logLevel: normal
-    antiAffinity: hard
-    # -- Node selector for alpha pod scheduling.
-    nodeSelector: {}
-    # -- Tolerations for alpha pod scheduling.
-    tolerations: []
-    acl:
-      # -- Enable Dgraph ACL on alpha (--acl secret-file=…).
-      enabled: false
-      # -- Filename/key of the HMAC secret mounted at /dgraph/acl/<secretFile>.
-      secretFile: hmac_secret_file
-      # -- Pre-created Secret holding the HMAC; empty means the chart creates one from `file`.
-      existingSecret: ""
-      bootstrap:
-        # -- Run the ACL bootstrap/reconciler Job.
-        enabled: false
-        # -- Secret holding groot and user passwords for the bootstrap Job.
-        existingSecret: ""
-        # -- Key in the Secret holding groot's rotated password.
-        grootPasswordSecretKey: groot_password
-        # -- Opaque rotation token to force re-running the reconciler on upgrade.
-        rotation: ""
-        # -- ACL groups to ensure, with predicate rules.
-        groups: []
-        # Example when enabling bootstrap:
-        # users:
-        # - name: admin
-        #   passwordSecretKey: admin_password
-        #   groups:
-        #   - guardians
-        users: []
-    extraFlags: "--cache \"size-mb=4096; percentage=40,40,20;\""
-    extraEnvs:
-    - name: GOGC
-      value: "50"
-    - name: GOMEMLIMIT
-      value: 8GiB
-    resources:
-      requests:
-        cpu: 2000m
-        memory: 10Gi
-      limits:
-        memory: 10Gi
-    persistence:
-      # -- Enable persistent storage for alpha data.
-      enabled: false
-      # Example when enabling persistence:
-      # size: 100Gi
-      # storageClass: ""
-      # persistentVolumeClaimRetentionPolicy:
-      #   whenDeleted: Delete  # or Retain
-      #   whenScaled: Delete    # or Retain
-  ratel:
-    enabled: false
-  backups:
-    full:
-      enabled: true
-      schedule: "0 0 * * *"
-    incremental:
-      enabled: true
-      schedule: "0 1-23 * * *"
 
 # Optional SpiceDB. The operator is the `spicedb-operator` dependency, so its image lives under `spicedb-operator`.
 # This chart's SpiceDBCluster reads `spicedb` only. Both sides use a field named `image`, so they cannot share one block.

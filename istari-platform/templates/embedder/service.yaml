@@ -1,0 +1,23 @@
+{{- $serviceValues := .Values.embedder -}}
+{{- if $serviceValues.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "embedder.fullname" . | quote }}
+  labels:
+    {{- include "embedder.labels" . | nindent 4 }}
+  {{- with $serviceValues.serviceAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  # ClusterIP only: the embedder has no authentication, and nothing outside the cluster needs it.
+  type: "ClusterIP"
+  ports:
+  - name: "http"
+    port: 80
+    targetPort: "http"
+    protocol: "TCP"
+  selector:
+    {{- include "embedder.selectorLabels" . | nindent 4 }}
+{{- end }}

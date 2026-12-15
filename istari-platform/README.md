@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 7.6.0](https://img.shields.io/badge/Version-7.6.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 12.x.x](https://img.shields.io/badge/AppVersion-12.x.x-informational?style=flat-square)
+![Version: 9.5.0](https://img.shields.io/badge/Version-9.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -19,14 +19,13 @@ Instructions for installing the istari-platform chart are available in the IT Ad
 | Repository | Name | Version |
 |------------|------|---------|
 | https://bushelpowered.github.io/spicedb-operator-chart | spicedb-operator | 2.8.0 |
-| https://istaridigital.jfrog.io/artifactory/main-helm-local | dgraph-sec | 0.6.1 |
 | https://jaegertracing.github.io/helm-charts | jaeger | 4.16.1 |
 | https://nats-io.github.io/k8s/helm/charts/ | nats | 2.14.0 |
 
 > [!NOTE]
 > The `nats` dependency is **required** and enabled by default (`nats.enabled`, default `true`). Deploying it takes a StorageClass for its JetStream volume plus two Kubernetes Secrets you create yourself — read the `nats` block under [Values](#values) before installing or upgrading.
 >
-> The `jaeger`, `dgraph-sec`, and `spicedb-operator` dependencies are **optional** (`jaeger.enabled` / `dgraph-sec.enabled` / `spicedb.enabled`, default `false`). Disabled subcharts are not rendered at install time. Set `spicedb.enabled` to `true` or `false`. Do not delete that key: Helm loads a dependency when its condition path is missing, and this chart's `SpiceDBCluster` stays off when the value is missing. See the corresponding blocks under [Values](#values).
+> The `jaeger` and `spicedb-operator` dependencies are **optional** (`jaeger.enabled` / `spicedb.enabled`, default `false`). Disabled subcharts are not rendered at install time. Set `spicedb.enabled` to `true` or `false`. Do not delete that key: Helm loads a dependency when its condition path is missing, and this chart's `SpiceDBCluster` stays off when the value is missing. See the corresponding blocks under [Values](#values).
 
 ## Identity service
 
@@ -47,7 +46,9 @@ The chart supplies the rest of what a default install needs:
 
 Okta, Google, and Lastwall integrations are **Preview**, not generally available.
 
-Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
+Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. To use local accounts instead, set it to `local` (see [Installing with no identity provider](#installing-with-no-identity-provider)). Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
+
+With `identity.oidc.provider` set to any value other than `zitadel`, stop mounting the configurator's `zitadel-registry-service-env`, `zitadel-istari-mcp-env` and `zitadel-secure-connection-env` Secrets into registry-service, MCP and the Secure Connection Service, and set `secureConnection.identityRouter.enabled: true`, and set `ISTARI_DIGITAL_IDENTITY_SERVICE_ACCEPT_ZITADEL_PATS: "false"` in `mcp.env`. Those services then stop using Zitadel, and registry-service and MCP reject Zitadel personal access tokens, so replace each of those tokens with an identity-service access key. They also need `identity.enabled`, `identity.clientIntegration.enabled` and `apiGateway.enabled` set to `true`, and the Secure Connection Service needs the credential that [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts) describes.
 
 The migration hook supports switches from Zitadel to `keycloak`, `entra`, `okta`, or `pingfederate`. Set `identity.idpMigration.to` to the provider configured for Identity Service, and explicitly enable the hook for the switch. For Google and Lastwall, prepare authoritative subject mappings with `import-principal-mappings` and set `identity.idpMigration.enabled: false`.
 
@@ -68,6 +69,8 @@ provisioner:
 
 The chart then deploys no identity service and no provisioner, whose generated keys serve only the identity service, and the registry service, the frontend and MCP authenticate directly against your identity provider. Setting only `identity.enabled: false` leaves those services configured to use an identity service that is not deployed, so sign-in fails. The API Gateway remains the default route. To disable it too, explicitly configure direct Registry access and upstream authentication for each client, including the frontend's `VITE_FILE_AUTH_ENDPOINT`.
 
+Leave `identity.oidc.provider` unset or `zitadel`: with any other provider, registry-service, the frontend, MCP and the Secure Connection Service need identity-service.
+
 These values keep identity-service off on an install that never enabled it; turning it off after it has been on hasn't been tested.
 
 On an install that sets `trustedCertBundle`, turning the identity service off after it has run turns the `<fullname>-shared-trusted-certs` ConfigMap from a Helm hook into an ordinary release resource, unless the registry service's or the Secure Connection Service's migrations run as Jobs. Helm refuses to adopt the existing ConfigMap (`invalid ownership metadata`), so delete it before the upgrade, or upgrade with `--take-ownership` (Helm 3.17 or later). The same applies to `<fullname>-identity-envvars` when `identity.migrations.runAsJob` changes from `true` to `false`.
@@ -76,7 +79,7 @@ On an install that sets `trustedCertBundle`, turning the identity service off af
 
 The API Gateway (`apiGateway.enabled`, default `true`) is a reverse proxy that lets clients reach the platform's API services — currently the registry service (the `fileservice` block in values) and the identity service — through **one external API host** instead of one DNS name per service. It routes by path prefix (`/registry`, `/identity`), stripping the prefix before forwarding, and answers 404 for unrecognized paths.
 
-Set `common.mainFqdn` to the platform's frontend FQDN. The API host is `api.<mainFqdn>`, or `common.apiFqdnOverride` when configured. With `apiGateway.enabled: true`, the chart configures the registry service, frontend, and enabled MCP service to use the gateway automatically.
+Set `common.mainFqdn` to the platform's frontend FQDN. The API host is `api.<mainFqdn>`, or `common.apiFqdnOverride` when configured. With `apiGateway.enabled: true`, the chart configures the registry service, identity service, Secure Connection Service, frontend, and enabled MCP service to use the gateway automatically.
 
 For external client tools using the gateway, set the base URL (`ISTARI_DIGITAL_API_URL`) to `https://<your-api-host>` with no path; clients append `/registry` and `/identity` themselves.
 
@@ -87,7 +90,7 @@ MCP consumes the gateway as a client; the gateway does not serve MCP requests. N
 > [!IMPORTANT]
 > `apiGateway.enabled` controls API routing. `identity.clientIntegration.enabled` controls whether the registry service, frontend, and MCP authenticate through Identity Service. These settings are independent; the chart configures the services automatically when the gateway is enabled.
 
-Routes for the platform's services are managed by the chart and always present, with no configuration needed. Additional prefixes for in-cluster services the chart does not deploy can be attached via `apiGateway.extraRoutes`. The API Gateway is on by default and required when the identity service is enabled.
+Routes for the platform's services are managed by the chart and always present, with no configuration needed. Additional prefixes for in-cluster services the chart does not deploy can be attached via `apiGateway.extraRoutes`. The API Gateway is on by default and required when the identity service is enabled. With `identity.enabled` and `identity.clientIntegration.enabled` on and the API Gateway off, the registry service, frontend and MCP do not start.
 
 Expose it the same way as the registry service: point your external load balancer or existing ingress controller at the API Gateway's `kind: Service` on port 80, terminating TLS there (the API Gateway itself serves plain HTTP and requires no Istio). The chart can also create a Kubernetes Ingress (`apiGateway.ingress`) or Istio VirtualService (`apiGateway.virtualService`) for you. Optional per-request tracing lights up automatically when the bundled Jaeger is enabled (`jaeger.enabled`); see `apiGateway.tracing.enabled`.
 
@@ -123,7 +126,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-7.6.0.tgz
+CHART=istari-platform-9.5.0.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -166,7 +169,7 @@ identity:
 | --- | --- | --- |
 | `name` | Yes | Agent name, used in the Job name and the `istari.digital/agent` label: letters, digits, `-` or `_`, beginning and ending with a letter or digit, at most 63 characters. |
 | `keyEnv` | Yes | Env var holding the agent's public-only credential blob. |
-| `tenantSlug` | Unless `providerName` and `providerTenantIdEnv` are set | Tenant to register in; the Job creates it if missing. Leave it out to use the tenant mapped to `providerName` and `providerTenantIdEnv`. |
+| `tenantSlug` | Unless `providerName` and `providerTenantIdEnv` are set, or with `identity.oidc.provider: local`, where it defaults to the default tenant | Tenant to register in; the Job creates it if missing. Leave it out to use the tenant mapped to `providerName` and `providerTenantIdEnv`. |
 | `tenantDisplayName` | No | Display name for a tenant the Job creates. Only with `tenantSlug`. |
 | `providerName` | With `providerTenantIdEnv` | Upstream identity provider, such as `zitadel`. |
 | `providerTenantIdEnv` | With `providerName` | Env var holding the agent's upstream organization id. Maps the tenant to that organization, so the agent's token carries it for Zitadel role lookups. |
@@ -198,6 +201,19 @@ Before turning the flag on, create a Secret named by `spicedb.cluster.secretName
 An empty `spicedb.cluster.imagePullSecrets` uses the chart-wide `imagePullSecrets`. The operator chart cannot do that: `spicedb-operator.imagePullSecrets` is its own list, and it has to be set again if the chart-wide secret is renamed. `spicedb.cluster.resources` overrides the deployment container resources. Empty leaves the operator default.
 
 The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.installCRDs` is `true`. Setting `spicedb.enabled` back to `false` removes the operator and that CRD. Kubernetes then deletes the `SpiceDBCluster` objects.
+
+## Installing with no identity provider
+
+With `identity.oidc.provider: local`, people sign in with local accounts stored in identity-service instead of through an identity provider. [Local accounts](https://docs.istaridigital.com/install/control-plane/sign-in/local-accounts), in the Istari documentation, covers the install, the first sign-in, the Secure Connection Service, identity-service's local account settings, and moving to and from an identity provider.
+
+A `local` install sets these, and keeps `identity.enabled`, `identity.clientIntegration.enabled`, `identity.migrations.runAsJob`, `frontend.enabled` and `apiGateway.enabled` at their default, `true`, in the same release:
+
+- `identity.oidc.provider: local`. Set it here rather than in `identity.env`, since the chart's other settings for local accounts follow this value.
+- `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env`: a comma-separated list of the IP addresses or CIDR ranges of the proxies whose `X-Forwarded-For` identity-service trusts to find each client's address for its per-address sign-in limit. identity-service does not start without it under `local`. Behind the chart's API gateway, this is usually the pod network's range.
+- `identity.localAccounts.firstAdmin.email` and `identity.localAccounts.firstAdmin.passwordSecret.name`, on a new install. A hook creates this person as the first platform admin, with the password in that Secret, which must exist in the release's namespace before `helm install`.
+- `secureConnection.identityRouter.enabled: true`, when `secureConnection.enabled` is `true`.
+
+Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` to their addresses and add them to `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES`, so identity-service sees each person's address rather than one shared address. If `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` includes the pod network, set `identity.networkPolicy.enabled: true` so that only this release's pods can reach identity-service; the policy needs a CNI that enforces NetworkPolicy.
 
 ## Values
 
@@ -240,10 +256,11 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | apiGateway.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | apiGateway.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | apiGateway.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| apiGateway.tag | string | `"2.11.7"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| apiGateway.tag | string | `"2.11.9"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | apiGateway.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | apiGateway.topologySpreadConstraints | list/null | `null` (chart-managed soft spread across nodes) | Topology spread constraints for API Gateway pods. Leave unset (`null`) for the chart default: a soft preference (`whenUnsatisfiable: ScheduleAnyway`) to spread replicas across nodes, so one node failure doesn't take every API Gateway pod down while clusters with a single node still schedule normally. Set `[]` to disable, or supply your own list — entries must include their own `labelSelector`. |
 | apiGateway.tracing.enabled | bool/null | `null` (automatic: follows `jaeger.enabled`) | Whether the API Gateway records a trace for each request it proxies. Leave unset (`null`) for automatic behavior: tracing turns on when `jaeger.enabled` is true and stays off otherwise — no other configuration is needed. Set `false` to keep tracing off even with Jaeger deployed, or `true` (advanced) to export traces to your own OpenTelemetry collector, which also requires providing `OTEL_EXPORTER_OTLP_ENDPOINT` — via `apiGateway.env`, a ConfigMap in `apiGateway.extraEnvConfigMaps`, or a Secret in `apiGateway.extraEnvSecrets`. If you rely on a ConfigMap or Secret, make sure it actually contains `OTEL_EXPORTER_OTLP_ENDPOINT`: the chart cannot inspect their contents, and without the variable traces are silently dropped. The chart exports over gRPC by default; a collector that only accepts OTLP/HTTP additionally needs `OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf` in `apiGateway.env`. |
+| apiGateway.trustedProxies | list | `[]` | IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load balancer, whose `X-Forwarded-For` it keeps. See [Installing with no identity provider](#installing-with-no-identity-provider). |
 | apiGateway.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | apiGateway.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
 | apiGateway.virtualService.gateways | list | `[]` | `spec.gateways[]` — Gateway resources to attach to. Use `<namespace>/<gateway-name>` to reference a Gateway in another namespace. Leave empty for mesh-internal traffic only. |
@@ -253,54 +270,9 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | apiGateway.volumes | list | `[]` | Pod Volumes |
 | common | object | (see fields below) | Chart-wide settings shared across services. |
 | common.apiFqdnOverride | string | `""` | Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the default, `api.<mainFqdn>`. |
-| common.mainFqdn | string | `""` | **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API gateway and mcp hosts default to subdomains of it. Drives the `ISTARI_DIGITAL_API_URL` the services receive and the OIDC redirect URIs the provisioner registers. The chart fails to render with an empty value, since every platform host and URL derives from it. |
+| common.mainFqdn | string | `""` | **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect URIs on it. The chart fails to render with an empty value, since every platform host and URL derives from it. |
 | common.mcpFqdnOverride | string | `""` | Override the mcp host outright. Empty uses the default, `mcp.<mainFqdn>`. |
 | commonLabels | object | `{}` | Additional labels to add to all resources of all services |
-| dgraph-sec.alpha.acl.bootstrap.enabled | bool | `false` | Run the ACL bootstrap/reconciler Job. |
-| dgraph-sec.alpha.acl.bootstrap.existingSecret | string | `""` | Secret holding groot and user passwords for the bootstrap Job. |
-| dgraph-sec.alpha.acl.bootstrap.grootPasswordSecretKey | string | `"groot_password"` | Key in the Secret holding groot's rotated password. |
-| dgraph-sec.alpha.acl.bootstrap.groups | list | `[]` | ACL groups to ensure, with predicate rules. |
-| dgraph-sec.alpha.acl.bootstrap.rotation | string | `""` | Opaque rotation token to force re-running the reconciler on upgrade. |
-| dgraph-sec.alpha.acl.bootstrap.users | list | `[]` |  |
-| dgraph-sec.alpha.acl.enabled | bool | `false` | Enable Dgraph ACL on alpha (--acl secret-file=…). |
-| dgraph-sec.alpha.acl.existingSecret | string | `""` | Pre-created Secret holding the HMAC; empty means the chart creates one from `file`. |
-| dgraph-sec.alpha.acl.secretFile | string | `"hmac_secret_file"` | Filename/key of the HMAC secret mounted at /dgraph/acl/<secretFile>. |
-| dgraph-sec.alpha.antiAffinity | string | `"hard"` |  |
-| dgraph-sec.alpha.extraEnvs[0].name | string | `"GOGC"` |  |
-| dgraph-sec.alpha.extraEnvs[0].value | string | `"50"` |  |
-| dgraph-sec.alpha.extraEnvs[1].name | string | `"GOMEMLIMIT"` |  |
-| dgraph-sec.alpha.extraEnvs[1].value | string | `"8GiB"` |  |
-| dgraph-sec.alpha.extraFlags | string | `"--cache \"size-mb=4096; percentage=40,40,20;\""` |  |
-| dgraph-sec.alpha.logLevel | string | `"normal"` |  |
-| dgraph-sec.alpha.nodeSelector | object | `{}` | Node selector for alpha pod scheduling. |
-| dgraph-sec.alpha.persistence.enabled | bool | `false` | Enable persistent storage for alpha data. |
-| dgraph-sec.alpha.replicaCount | int | `3` |  |
-| dgraph-sec.alpha.resources.limits.memory | string | `"10Gi"` |  |
-| dgraph-sec.alpha.resources.requests.cpu | string | `"2000m"` |  |
-| dgraph-sec.alpha.resources.requests.memory | string | `"10Gi"` |  |
-| dgraph-sec.alpha.tolerations | list | `[]` | Tolerations for alpha pod scheduling. |
-| dgraph-sec.backups.full.enabled | bool | `true` |  |
-| dgraph-sec.backups.full.schedule | string | `"0 0 * * *"` |  |
-| dgraph-sec.backups.incremental.enabled | bool | `true` |  |
-| dgraph-sec.backups.incremental.schedule | string | `"0 1-23 * * *"` |  |
-| dgraph-sec.enabled | bool | `false` | Enable / Disable the dgraph-sec subchart. When `false`, the subchart is not rendered at all. |
-| dgraph-sec.fullnameOverride | string | `"dgraph-sec"` | Override the resource name prefix. Production uses `dgraph-sec` so Services are `dgraph-sec-alpha`, etc. |
-| dgraph-sec.image.registry | string | `"istaridigital.jfrog.io"` |  |
-| dgraph-sec.image.repository | string | `"main-docker-local/dgraph-sec"` |  |
-| dgraph-sec.image.tag | string | `"v25.3.7-sec.0.2.2"` |  |
-| dgraph-sec.imagePullSecrets[0].name | string | `"docker-pull-secret"` |  |
-| dgraph-sec.preUpgradeHook.enabled | bool | `false` |  |
-| dgraph-sec.ratel.enabled | bool | `false` |  |
-| dgraph-sec.zero.antiAffinity | string | `"hard"` |  |
-| dgraph-sec.zero.logLevel | string | `"normal"` |  |
-| dgraph-sec.zero.nodeSelector | object | `{}` | Node selector for zero pod scheduling. |
-| dgraph-sec.zero.persistence.enabled | bool | `false` | Enable persistent storage for zero data. |
-| dgraph-sec.zero.replicaCount | int | `3` |  |
-| dgraph-sec.zero.resources.limits.memory | string | `"2Gi"` |  |
-| dgraph-sec.zero.resources.requests.cpu | string | `"500m"` |  |
-| dgraph-sec.zero.resources.requests.memory | string | `"2Gi"` |  |
-| dgraph-sec.zero.shardReplicaCount | int | `3` |  |
-| dgraph-sec.zero.tolerations | list | `[]` | Tolerations for zero pod scheduling. |
 | docs.affinity | object | `{}` | Affinity |
 | docs.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
 | docs.autoscaling.enabled | bool | `false` | Enable/Disable autoscaling |
@@ -343,6 +315,23 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | docs.virtualService.labels | object | `{}` | Additional labels on the VirtualService (in addition to the standard docs labels). |
 | docs.volumeMounts | list | `[]` | Volume Mounts for pod containers |
 | docs.volumes | list | `[]` | Pod Volumes |
+| embedder.affinity | object | `{}` | Affinity |
+| embedder.commonLabels | object | `{}` | Additional labels to add to all of this service's resources |
+| embedder.containerSecurityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":65532}` | Primary container's security context |
+| embedder.deploymentAnnotations | object | `{}` | Additional annotations to add to the deployment |
+| embedder.enabled | bool | `false` | Enable semantic search: search then also returns files whose text is close in meaning to the query, after the keyword matches. The registry database must already have the `vector` (pgvector) extension. The chart cannot create it, so have it created by whatever provisions that database, or by a database administrator, before you enable this; without it, search stays keyword-only. If the extension is created later, restart the registry pods so the registry creates its search table (with `fileservice.migrations.runAsJob: true`, run `helm upgrade` instead). After the first enable, existing files are indexed in the background, so results fill in over time. |
+| embedder.env | list | `[]` | Extra environment variables for the embedder container |
+| embedder.networkPolicy.enabled | bool | `true` | Create a NetworkPolicy that lets only the registry pods reach the embedder, which has no authentication of its own. It takes effect only where the cluster's network plugin enforces NetworkPolicy. NetworkPolicies are additive: any other policy that selects the embedder pods and allows ingress also lets that traffic in, so check that none does. |
+| embedder.networkPolicy.extraIngress | list | `[]` | Extra `spec.ingress[]` rules. This policy allows nothing else in, so add a rule here for anything else that must reach the embedder pods, such as a metrics scraper reading a service-mesh sidecar. Other NetworkPolicies that select the embedder pods can still allow more; this chart does not restrict them. |
+| embedder.nodeSelector | object | `{}` | Node selector |
+| embedder.podAnnotations | object | `{}` | Additional annotations to add to pods |
+| embedder.podLabels | object | `{}` | Additional labels to add to pods |
+| embedder.podSecurityContext | object | `{"fsGroup":65532}` | Pod security context |
+| embedder.replicaCount | int | `1` | Replica count. One replica serves indexing; add replicas only for search-heavy load. |
+| embedder.resources | object | `{"limits":{"memory":"2Gi"},"requests":{"cpu":"2","memory":"2Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
+| embedder.serviceAnnotations | object | `{}` | Additional annotations to apply to the service |
+| embedder.threads | int | `2` | Model threads per replica. Keep equal to the CPU request. |
+| embedder.tolerations | list | `[]` | Tolerations |
 | fileservice.affinity | object | `{}` | Affinity |
 | fileservice.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
 | fileservice.autoscaling.enabled | bool | `false` | Enable/Disable autoscaling |
@@ -383,7 +372,7 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | fileservice.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | fileservice.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | fileservice.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| fileservice.tag | string | `"12.0.1"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| fileservice.tag | string | `"13.1.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | fileservice.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | fileservice.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | fileservice.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
@@ -426,7 +415,7 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | frontend.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | frontend.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | frontend.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| frontend.tag | string | `"9.0.2"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| frontend.tag | string | `"9.3.1"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | frontend.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | frontend.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | frontend.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
@@ -486,6 +475,12 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | identity.ingress.labels | object | `{}` | Additional labels on the Ingress (in addition to the standard Identity Service labels). |
 | identity.ingress.servicePort | int | `80` | Service port the Ingress targets. Defaults to 80. |
 | identity.ingress.tls | list | `[]` | TLS configuration; passed through to `spec.tls[]` verbatim. |
+| identity.localAccounts | object | (see fields below) | Local accounts, used only with `identity.oidc.provider: local`. |
+| identity.localAccounts.firstAdmin | object | (see fields below) | The first platform admin, created as a local account on a new install. See [Installing with no identity provider](#installing-with-no-identity-provider). |
+| identity.localAccounts.firstAdmin.email | string | `""` | Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists. |
+| identity.localAccounts.firstAdmin.passwordSecret | object | (see fields below) | An existing Secret in the release's namespace holding the first admin's password. Required with `email`. |
+| identity.localAccounts.firstAdmin.passwordSecret.key | string | `"password"` | Key in the Secret. |
+| identity.localAccounts.firstAdmin.passwordSecret.name | string | `""` | Name of the Secret. |
 | identity.migrations.autoCleanupSuccessfulJob | bool | `true` | Automatically clean up the successful migration hook `Job` by including **`hook-succeeded`** in `helm.sh/hook-delete-policy` (alongside `before-hook-creation`). When `true`, Helm may remove the Job after the migration succeeds (less clutter; logs are shorter-lived on the cluster). When `false`, only `before-hook-creation` is set, so the completed Job (and its Pods) remain until the next install or upgrade replaces the hook—useful for auditing or inspecting migration logs. |
 | identity.migrations.backoffLimit | int | `0` | `spec.backoffLimit` for the migration `Job` (number of retries after a failed Pod). `0` means no retries. |
 | identity.migrations.env | list | `[]` | Extra environment variables for the migration workloads only (the `db-migrate` Job, or the `init-db` init container when `runAsJob` is `false`), rendered after the service-level `env` — on duplicate names, these win. |
@@ -493,13 +488,16 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | identity.migrations.podLabels | object | `{}` | Extra labels for the migration Job Pod template only (in addition to the standard Identity Service labels). |
 | identity.migrations.resources | object | `{"limits":{"cpu":"500m","memory":"1Gi"},"requests":{"cpu":"500m","memory":"1Gi"}}` | Resources for migration containers, used by both the Deployment `initContainer` and the Helm hook `Job`. |
 | identity.migrations.runAsJob | bool | `true` | Run database migrations as a Helm `pre-install` / `pre-upgrade` Job instead of a Deployment `initContainer`. When `true`, a `Job` runs `/migrate` once per release before the Identity Service Deployment rolls out; the Identity Service `ServiceAccount` and env `ConfigMap` are annotated with the same hooks so they exist before the Job runs. When `false`, migrations run in an `initContainer` on each Identity Service Pod before the main container starts (legacy behavior). |
+| identity.networkPolicy | object | (see fields below) | A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`. Turn it on when `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env` includes the pod network. Requires a CNI that enforces NetworkPolicy. |
+| identity.networkPolicy.enabled | bool | `false` | Create the NetworkPolicy. |
+| identity.networkPolicy.extraIngress | list | `[]` | Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service. |
 | identity.nodeSelector | object | `{}` | Node selector |
 | identity.oidc | object | (see fields below) | Optional upstream OIDC configuration. Empty fields add no chart override, preserving configuration supplied through Secrets and application defaults. Nonempty fields emit explicit environment variables and override same-named Secret entries; identity.env takes precedence. Keep client secrets and private keys in identity.secretName or identity.extraEnvSecrets. The chart validates provider and authentication-method names; Identity Service validates provider-specific configuration at startup, including configuration supplied through Secrets. |
 | identity.oidc.clientAuthMethod | string | `""` | Client auth method at the IdP token endpoint (validated): `private_key_jwt` (needs `..._OIDC_PRIVATE_KEY` in the Secret), `client_secret_basic`, or `client_secret_post` (both need `..._OIDC_CLIENT_SECRET` in the Secret). |
 | identity.oidc.clientId | string | `""` | Client ID registered for identity at the upstream IdP. |
 | identity.oidc.defaultTenantId | string | `""` | For `entra`, `okta`, `pingfederate`, `lastwall`, and `google`: not used; each person takes their tenant from their own membership. Otherwise OPTIONAL, and NOT needed for a migration: migrated users carry their tenant on their imported principal, so tenancy resolves without this. It only stamps a fallback grouping for NET-NEW users at a grouping-less IdP (a Keycloak realm) with no principal yet, and only makes sense for a single-tenant deployment (one realm cannot default to the right one of several imported tenants). Set it to the provider tenant id the deployment's tenant mapping is keyed on. |
 | identity.oidc.issuer | string | `""` | Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup. |
-| identity.oidc.provider | string | `""` | Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty adds no chart override. |
+| identity.oidc.provider | string | `""` | Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider. |
 | identity.oidc.scopes | string | `""` | Space-separated OIDC scopes to request. Empty adds no chart override; Secrets or Identity Service determine the scopes. Use the scopes required by your provider configuration. |
 | identity.podAnnotations | object | `{}` | Additional annotations to add to pods |
 | identity.podLabels | object | `{}` | Additional labels to add to pods |
@@ -512,7 +510,7 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | identity.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | identity.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | identity.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| identity.tag | string | `"2.4.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| identity.tag | string | `"3.0.1"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | identity.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | identity.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | identity.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
@@ -571,11 +569,11 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | mcp.replicaCount | int | `1` | Replica count |
 | mcp.resources | object | `{"limits":{"memory":"1Gi"},"requests":{"cpu":"250m","memory":"1Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
 | mcp.restartPolicy | string | `"Always"` | Restart policy |
-| mcp.secretName | string | `"istari-mcp"` | Secret name. The secret should contain the environment variables required by the service. Note that a ConfigMap is also automatically created & used with the correct value for ISTARI_DIGITAL_REGISTRY_SERVICE_URL |
+| mcp.secretName | string | `"istari-mcp"` | Secret name. The secret should contain the environment variables required by the service. |
 | mcp.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | mcp.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | mcp.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| mcp.tag | string | `"0.10.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| mcp.tag | string | `"1.0.1"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | mcp.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | mcp.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | mcp.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
@@ -591,20 +589,20 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | nats.config.merge.authorization.token | string | `"<< $NATS_AUTH_TOKEN >>"` | NATS auth token. The `<< $NATS_AUTH_TOKEN >>` placeholder is substituted at startup with the value of the `NATS_AUTH_TOKEN` env var (set below from your Kubernetes Secret). |
 | nats.container.env | object | `{"NATS_AUTH_TOKEN":{"valueFrom":{"secretKeyRef":{"key":"NATS_AUTH_TOKEN","name":"istari-nats"}}}}` | Container env. The `NATS_AUTH_TOKEN` value is wired to the user-managed Secret (default: `istari-nats` / key `NATS_AUTH_TOKEN`). Override `secretKeyRef.name` and `secretKeyRef.key` if your Secret uses a different name or key. |
 | nats.container.image.repository | string | `"istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-fips"` | NATS server image repository. Defaults to the Chainguard FIPS variant in the Istari customer-docker JFrog repo. |
-| nats.container.image.tag | string | `"2.15.1"` | NATS server image tag. |
+| nats.container.image.tag | string | `"2.15.3"` | NATS server image tag. |
 | nats.enabled | bool | `true` | Enable / Disable the bundled NATS subchart. Enabled by default, since the fileservice (registry-service) requires NATS. Set to `false` only if you run your own NATS: the subchart is then not rendered at all and no NATS env vars are injected into fileservice, leaving you to point the registry service at your own instance via `fileservice.env` (or one of its ConfigMaps / Secrets). |
 | nats.fullnameOverride | string | `"nats"` | Override the NATS resource name prefix. With the default `nats`, the in-cluster Service is reachable at `nats://nats:4222` (the URL this chart injects as `FILE_SERVICE_NATS_URL`). Change this only if you also override `fileservice.env` with a matching URL. |
 | nats.global.image.pullSecretNames | list | `["docker-pull-secret"]` | Image pull secret names applied to every Pod created by the NATS subchart. The umbrella chart's top-level `imagePullSecrets` does not propagate to subcharts, so this is set explicitly. Defaults to `docker-pull-secret` to match the rest of the istari-platform chart. |
 | nats.natsBox.container.image.repository | string | `"istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-box-fips"` | nats-box image repository. Defaults to the Chainguard FIPS variant. |
-| nats.natsBox.container.image.tag | string | `"0.20.0"` | nats-box image tag. |
+| nats.natsBox.container.image.tag | string | `"0.20.2"` | nats-box image tag. |
 | nats.natsBox.enabled | bool | `true` | Deploy the `nats-box` utility container (lightweight client for debugging from inside the cluster). |
 | nats.podTemplate.merge.spec.securityContext | object | `{"fsGroup":65532}` | `securityContext` applied to NATS Pods. `fsGroup: 65532` matches the rest of the chart so JetStream PVCs are writable by the non-root NATS user. |
 | nats.promExporter.enabled | bool | `false` | Deploy the NATS Prometheus exporter sidecar. Enable when scraping NATS metrics via a PodMonitor/ServiceMonitor. |
 | nats.promExporter.image.repository | string | `"istaridigital.jfrog.io/customer-docker/istaridigital.com/prometheus-nats-exporter-fips"` | Prometheus exporter image repository. Defaults to the Chainguard FIPS variant. |
-| nats.promExporter.image.tag | string | `"0.20.2"` | Prometheus exporter image tag. |
+| nats.promExporter.image.tag | string | `"0.20.3"` | Prometheus exporter image tag. |
 | nats.reloader.enabled | bool | `true` | Deploy the NATS config-reloader sidecar (recommended). Reloads NATS config on ConfigMap changes without restarting the StatefulSet. |
 | nats.reloader.image.repository | string | `"istaridigital.jfrog.io/customer-docker/istaridigital.com/nats-server-config-reloader-fips"` | Config-reloader image repository. Defaults to the Chainguard FIPS variant. |
-| nats.reloader.image.tag | string | `"0.24.0"` | Config-reloader image tag. |
+| nats.reloader.image.tag | string | `"0.25.0"` | Config-reloader image tag. |
 | nats.statefulSet.merge.spec.persistentVolumeClaimRetentionPolicy | object | `{"whenDeleted":"Delete","whenScaled":"Delete"}` | Delete the JetStream PVCs when the StatefulSet is deleted or scaled down. Set to `Retain` if you need the data to outlive the StatefulSet. |
 | provisioner | object | (see fields below) | Settings for the provisioner: a one-shot Terraform-in-a-Job (an ordinary release resource, not a Helm hook) that generates and publishes platform secrets. Its current use is registering the registry/frontend/mcp services as OAuth/OIDC clients — generating their credentials for identity to read at startup — and it may grow to other secret-generation uses. Not for secure-connection-service (see `identity.agentRegistration`). |
 | provisioner.activeDeadlineSeconds | int | `180` | `spec.activeDeadlineSeconds` for the provisioning Job — a wall-clock ceiling after which a stuck or failing Job goes `Failed`, surfacing the error instead of leaving consumer pods waiting on a Secret that never arrives. The Terraform run normally completes in seconds. |
@@ -627,11 +625,11 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | provisioner.podSecurityContext | object | `{"fsGroup":65532}` | Pod security context. The image runs as nonroot (uid 65532) — fsGroup is required so the terraform-work emptyDir it writes `.terraform/` into is group-writable by that user. |
 | provisioner.registry | string | `"istaridigital.jfrog.io/customer-docker"` | Registry URL for the provisioner's image. |
 | provisioner.rerunToken | string | `""` | Change this to any new value to force the provisioning Job to rerun without changing any other input: `helm upgrade --reuse-values --set provisioner.rerunToken=<anything>`. The Job's name is a hash of its inputs, and this token is one of them. |
-| provisioner.resources | object | `{}` | Resources for the provisioner container. |
+| provisioner.resources | object | `{"limits":{"memory":"512Mi"},"requests":{"cpu":"1","memory":"512Mi"}}` | Resource requests/limits for the provisioner Job. |
 | provisioner.secretRotationIteration | int | `1` | Increase by one to replace the credentials the provisioner generates, then restart the identity service, the registry service and MCP. See [Rotating the generated secrets](#rotating-the-generated-secrets). |
-| provisioner.secretValuePrefix | string | `""` | Prefix for generated secrets that are free-form strings (the MCP client secret), so log masking and code scanning can recognise them. Empty for none. |
+| provisioner.secretValuePrefix | string | `"istsec_"` | Prefix for generated secrets that are free-form strings (the MCP client secret), so log masking and code scanning can recognise them. Empty for none. After changing it, restart MCP once the provisioner Job has completed. |
 | provisioner.serviceAccountAnnotations | object | `{}` | Annotations on the provisioner ServiceAccount — e.g. for a pod-identity annotation. |
-| provisioner.tag | string | `"0.6.1"` | Image tag. |
+| provisioner.tag | string | `"0.7.0"` | Image tag. |
 | provisioner.tolerations | list | `[]` | Tolerations for the provisioning Job pod. |
 | secureConnection.affinity | object | `{}` | Affinity |
 | secureConnection.autoscaling.cpuUtilization | int | `80` | Average CPU utilization percentage. Set to `null` to disable. |
@@ -646,6 +644,7 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | secureConnection.env | list | `[]` |  |
 | secureConnection.extraEnvConfigMaps | list | `[]` | Extra ConfigMaps whose entries become environment variables (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys). |
 | secureConnection.extraEnvSecrets | list | `[]` | Extra secrets to mount in the pod. The secrets should contain the environment variables required by the service. |
+| secureConnection.identityRouter.enabled | bool | `false` | Whether the Secure Connection Service gets its token from identity-service, through the API gateway, instead of from Zitadel. Turn it on with any `identity.oidc.provider` other than `zitadel`. |
 | secureConnection.image | string | `"secure-connection-service"` | Image name. The combination of registry, image, and tag will be used to pull the image. |
 | secureConnection.imagePullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | secureConnection.ingress.annotations | object | `{}` | Annotations on the Ingress. Use this for controller-specific behavior (cert-manager, nginx, ALB, etc.). |
@@ -673,7 +672,7 @@ The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.ins
 | secureConnection.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | secureConnection.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | secureConnection.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
-| secureConnection.tag | string | `"12.0.1"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
+| secureConnection.tag | string | `"13.1.0"` | Image tag. The combination of registry, image, and tag will be used to pull the image. |
 | secureConnection.tolerations | list | `[]` | Tolerations. Example:  ``` tolerations: - "effect": "NoSchedule"   "key": "istari.k8s.io/role"   "operator": "Equal"   "value": "main" ``` |
 | secureConnection.virtualService.annotations | object | `{}` | Annotations on the VirtualService. |
 | secureConnection.virtualService.enabled | bool | `false` | Create an Istio VirtualService for this service. Requires Istio installed in the cluster with the `networking.istio.io/v1` CRD (Istio 1.22+). |
