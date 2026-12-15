@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 9.4.0](https://img.shields.io/badge/Version-9.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
+![Version: 9.5.0](https://img.shields.io/badge/Version-9.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -18,13 +18,14 @@ Instructions for installing the istari-platform chart are available in the IT Ad
 
 | Repository | Name | Version |
 |------------|------|---------|
+| https://bushelpowered.github.io/spicedb-operator-chart | spicedb-operator | 2.8.0 |
 | https://jaegertracing.github.io/helm-charts | jaeger | 4.16.1 |
 | https://nats-io.github.io/k8s/helm/charts/ | nats | 2.14.0 |
 
 > [!NOTE]
 > The `nats` dependency is **required** and enabled by default (`nats.enabled`, default `true`). Deploying it takes a StorageClass for its JetStream volume plus two Kubernetes Secrets you create yourself — read the `nats` block under [Values](#values) before installing or upgrading.
 >
-> The `jaeger` dependency is **optional** (`jaeger.enabled`, default `false`). A disabled subchart is not rendered at install time. See the corresponding block under [Values](#values).
+> The `jaeger` and `spicedb-operator` dependencies are **optional** (`jaeger.enabled` / `spicedb.enabled`, default `false`). Disabled subcharts are not rendered at install time. Set `spicedb.enabled` to `true` or `false`. Do not delete that key: Helm loads a dependency when its condition path is missing, and this chart's `SpiceDBCluster` stays off when the value is missing. See the corresponding blocks under [Values](#values).
 
 ## Identity service
 
@@ -125,7 +126,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-9.4.0.tgz
+CHART=istari-platform-9.5.0.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -184,6 +185,22 @@ The Jobs use the identity service's `nodeSelector`, `affinity`, `tolerations`, s
 
 - **"is already linked to tenant":** the entry sets `tenantSlug` and `providerName`, but the import already mapped that organization to a different tenant. Remove `tenantSlug` and `tenantDisplayName`, or set `tenantSlug` to that tenant's slug, and upgrade again. The failed run leaves an empty tenant under the requested slug, which you can deactivate.
 - **No tenant mapped to the organization:** an entry without `tenantSlug` needs one, which the import normally creates. When the import is turned off, set `tenantSlug`.
+
+## SpiceDB
+
+SpiceDB is off unless `spicedb.enabled` is `true`. Leave that key in the file. `false` installs nothing. Deleting the key installs the operator and skips the cluster. When the flag is `true`, the chart installs the operator subchart and one `SpiceDBCluster` in the release namespace. It does not create Postgres and it does not create the Secret.
+
+Before turning the flag on, create a Secret named by `spicedb.cluster.secretName` (default `spicedb`) with keys `preshared_key` and `datastore_uri`, and point `datastore_uri` at Postgres you already run. The operator image is `spicedb-operator.image`. The cluster image is `spicedb.cluster.image`.
+
+`spicedb.cluster.flags` go to the deployment and the migrate job. The default is `--skip-release-check=true`, because the check dials out. `spicedb.cluster.deploymentFlags` go to the deployment only. The default is `--telemetry-endpoint=`, which stops the phone-home. Do not set `--dispatch-upstream-addr`. The install doc's advanced example still has `spicedb:50053`, and that address is the ClusterIP. Our clusters removed it on 2026-06-12 after replicas reset connections. `--datastore-revision-quantization-interval` is not a default. It is serve-only, the migrate job rejects it, and it belongs in `deploymentFlags` when you want that cache window.
+
+`logLevel` allows `trace`, `debug`, `info`, `warn`, and `error`. The default is `info`.
+
+`spicedb.cluster.labels` are applied to the SpiceDBCluster, the Service, the ServiceAccount, and the Deployment. The Deployment pod also gets `sidecar.istio.io/inject: "true"` unless that key is already in `labels`. `spicedb.cluster.migrateLabels` are applied to the migrate Job, and that pod's inject label is always `"false"`. Change either map to change the labels. Add a label this chart does not know about, or any other patch, through `spicedb.cluster.patches`.
+
+An empty `spicedb.cluster.imagePullSecrets` uses the chart-wide `imagePullSecrets`. The operator chart cannot do that: `spicedb-operator.imagePullSecrets` is its own list, and it has to be set again if the chart-wide secret is renamed. `spicedb.cluster.resources` overrides the deployment container resources. Empty leaves the operator default.
+
+The operator chart installs the `SpiceDBCluster` CRD while `spicedb-operator.installCRDs` is `true`. Setting `spicedb.enabled` back to `false` removes the operator and that CRD. Kubernetes then deletes the `SpiceDBCluster` objects.
 
 ## Installing with no identity provider
 
@@ -664,6 +681,27 @@ Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` t
 | secureConnection.virtualService.labels | object | `{}` | Additional labels on the VirtualService (in addition to the standard secure-connection labels). |
 | secureConnection.volumeMounts | list | `[]` | Volume Mounts for pod containers |
 | secureConnection.volumes | list | `[]` | Pod Volumes |
+| spicedb-operator.image.repository | string | `"istaridigital.jfrog.io/remote-docker-chainguard/istaridigital.com/spicedb-operator-fips"` | SpiceDB operator image repository. Dev runs the Chainguard FIPS image. |
+| spicedb-operator.image.tag | string | `"v1.27.0"` | SpiceDB operator image tag. |
+| spicedb-operator.imagePullSecrets | list | `[{"name":"docker-pull-secret"}]` | Pull secrets for the operator Deployment. A list of `{name: ...}`, not a list of strings. Operator chart 2.8.0 reads this field and does not read the parent `imagePullSecrets` or `global`, so a renamed chart-wide secret has to be copied here. The default matches that secret. |
+| spicedb-operator.installCRDs | bool | `true` | Install the SpiceDBCluster CRD with the operator. Leave this `true` so the cluster object has a type. Setting `spicedb.enabled` back to `false` removes the operator and this CRD. |
+| spicedb.cluster.datastoreEngine | string | `"postgres"` | Datastore engine. |
+| spicedb.cluster.deploymentFlags | list | `["--telemetry-endpoint="]` | Flags for the deployment only. The migrate job rejects serve-only flags. Do not add `--dispatch-upstream-addr` (the install doc's advanced example still has it; our clusters removed it after the 2026-06-09 GOAWAY incident). `--datastore-revision-quantization-interval` is a serve-only cache window used on some of our environments and stays off unless you add it here. `--telemetry-endpoint=` stops the phone-home to telemetry.authzed.com. |
+| spicedb.cluster.env | list | `[]` | Env vars on the SpiceDB deployment container. |
+| spicedb.cluster.flags | list | `["--skip-release-check=true"]` | Flags for both the deployment and the migrate job. `--skip-release-check=true` stays on: the check dials out, the operator lags the latest SpiceDB release, and a customer may have no internet. |
+| spicedb.cluster.image.repository | string | `"istaridigital.jfrog.io/remote-docker-chainguard/istaridigital.com/spicedb-fips"` | SpiceDB image repository. Dev runs the Chainguard FIPS image. |
+| spicedb.cluster.image.tag | string | `"v1.56.2"` | SpiceDB image tag. |
+| spicedb.cluster.imagePullSecrets | list | `[]` | Pull secrets on the SpiceDB ServiceAccount. Empty uses the chart-wide `imagePullSecrets`. Same `{name: ...}` shape the operator chart uses. |
+| spicedb.cluster.labels | object | `{"app":"spicedb","app.kubernetes.io/component":"spicedb","app.kubernetes.io/instance":"spicedb","app.kubernetes.io/managed-by":"spicedb-operator","app.kubernetes.io/name":"spicedb"}` | Labels on the SpiceDBCluster, the Service, the ServiceAccount, and the Deployment. The Deployment pod also gets `sidecar.istio.io/inject: "true"` unless you set that key here. Datadog and other Istari-only labels go in `patches`. |
+| spicedb.cluster.logFormat | string | `"json"` | Log format. |
+| spicedb.cluster.logLevel | string | `"info"` | Log level. Allowed values: `trace`, `debug`, `info`, `warn`, `error`. |
+| spicedb.cluster.migrateEnv | list | `[]` | Env vars on the migrate job container. |
+| spicedb.cluster.migrateLabels | object | `{"app":"spicedb-migrate","app.kubernetes.io/component":"spicedb-migrate","app.kubernetes.io/instance":"spicedb-migrate","app.kubernetes.io/managed-by":"spicedb-operator","app.kubernetes.io/name":"spicedb"}` | Labels on the migrate Job. The pod label `sidecar.istio.io/inject` is always `"false"`. |
+| spicedb.cluster.patches | list | `[]` | Extra patches appended after the chart's Service, ServiceAccount, Deployment, and Job patches. This is how you add a change the chart does not ship, including Istari-only labels. |
+| spicedb.cluster.replicas | int | `3` | SpiceDB replicas. |
+| spicedb.cluster.resources | object | `{}` | Resources for the SpiceDB deployment container. Empty leaves the operator default. Set `requests` and `limits` here to override them. |
+| spicedb.cluster.secretName | string | `"spicedb"` | Secret the operator reads for `preshared_key` and `datastore_uri`. This chart does not create the Secret or the Postgres database. |
+| spicedb.enabled | bool | `false` | Enable the SpiceDB operator and this chart's SpiceDBCluster. Set `true` or `false`. Do not delete this key: a missing path does not disable the operator, and the cluster template would stay off. |
 | trustedCertBundle | string | `""` | Optional: Trusted certificate bundle for when using a self-signed certificate. This is a PEM-encoded certificate bundle. AWS, Azure, and GCP root certs will also automatically be trusted. |
 
 ## Maintainers
