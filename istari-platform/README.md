@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 9.2.0](https://img.shields.io/badge/Version-9.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
+![Version: 9.3.0](https://img.shields.io/badge/Version-9.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -78,7 +78,7 @@ On an install that sets `trustedCertBundle`, turning the identity service off af
 
 The API Gateway (`apiGateway.enabled`, default `true`) is a reverse proxy that lets clients reach the platform's API services — currently the registry service (the `fileservice` block in values) and the identity service — through **one external API host** instead of one DNS name per service. It routes by path prefix (`/registry`, `/identity`), stripping the prefix before forwarding, and answers 404 for unrecognized paths.
 
-Set `common.mainFqdn` to the platform's frontend FQDN. The API host is `api.<mainFqdn>`, or `common.apiFqdnOverride` when configured. With `apiGateway.enabled: true`, the chart configures the registry service, frontend, and enabled MCP service to use the gateway automatically.
+Set `common.mainFqdn` to the platform's frontend FQDN. The API host is `api.<mainFqdn>`, or `common.apiFqdnOverride` when configured. With `apiGateway.enabled: true`, the chart configures the registry service, identity service, Secure Connection Service, frontend, and enabled MCP service to use the gateway automatically.
 
 For external client tools using the gateway, set the base URL (`ISTARI_DIGITAL_API_URL`) to `https://<your-api-host>` with no path; clients append `/registry` and `/identity` themselves.
 
@@ -125,7 +125,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-9.2.0.tgz
+CHART=istari-platform-9.3.0.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -250,7 +250,7 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | apiGateway.volumes | list | `[]` | Pod Volumes |
 | common | object | (see fields below) | Chart-wide settings shared across services. |
 | common.apiFqdnOverride | string | `""` | Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the default, `api.<mainFqdn>`. |
-| common.mainFqdn | string | `""` | **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API gateway and mcp hosts default to subdomains of it. Drives the `ISTARI_DIGITAL_API_URL` the services receive and the OIDC redirect URIs the provisioner registers. The chart fails to render with an empty value, since every platform host and URL derives from it. |
+| common.mainFqdn | string | `""` | **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect URIs on it. The chart fails to render with an empty value, since every platform host and URL derives from it. |
 | common.mcpFqdnOverride | string | `""` | Override the mcp host outright. Empty uses the default, `mcp.<mainFqdn>`. |
 | commonLabels | object | `{}` | Additional labels to add to all resources of all services |
 | docs.affinity | object | `{}` | Affinity |
@@ -546,7 +546,7 @@ A `local` install sets these, and keeps `identity.enabled`, `identity.clientInte
 | mcp.replicaCount | int | `1` | Replica count |
 | mcp.resources | object | `{"limits":{"memory":"1Gi"},"requests":{"cpu":"250m","memory":"1Gi"}}` | Set CPU/memory requests; no CPU limit (CFS throttling), memory limit == request. |
 | mcp.restartPolicy | string | `"Always"` | Restart policy |
-| mcp.secretName | string | `"istari-mcp"` | Secret name. The secret should contain the environment variables required by the service. Note that a ConfigMap is also automatically created & used with the correct value for ISTARI_DIGITAL_REGISTRY_SERVICE_URL |
+| mcp.secretName | string | `"istari-mcp"` | Secret name. The secret should contain the environment variables required by the service. |
 | mcp.serviceAccountAnnotations | object | `{}` | Additional annotations to apply to the service account |
 | mcp.serviceAnnotations | object | `{}` | Additional annotations to apply to the service, note the following annotations for duplicate keys. |
 | mcp.serviceType | string | `"ClusterIP"` | Service Type. Available options are ClusterIP, NodePort, LoadBalancer, ExternalName. |
