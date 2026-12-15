@@ -18,9 +18,9 @@ nameOverride: ""
 # @default -- (see fields below)
 common:
   # -- **Required** platform host — the frontend FQDN, e.g. `istari.customer-domain.com`. The API
-  # gateway and mcp hosts default to subdomains of it. Drives the `ISTARI_DIGITAL_API_URL` the
-  # services receive and the OIDC redirect URIs the provisioner registers. The chart fails to render
-  # with an empty value, since every platform host and URL derives from it.
+  # gateway and mcp hosts default to subdomains of it, and the provisioner registers OIDC redirect
+  # URIs on it. The chart fails to render with an empty value, since every platform host and URL
+  # derives from it.
   mainFqdn: ""
   # -- Override the API gateway host outright, e.g. `api.istari.customer-domain.com`. Empty uses the
   # default, `api.<mainFqdn>`.
@@ -415,7 +415,6 @@ mcp:
   # -- Image pull policy
   imagePullPolicy: IfNotPresent
   # -- Secret name. The secret should contain the environment variables required by the service.
-  # Note that a ConfigMap is also automatically created & used with the correct value for ISTARI_DIGITAL_REGISTRY_SERVICE_URL
   secretName: istari-mcp
   # -- Extra ConfigMaps whose entries become environment variables (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
@@ -552,6 +551,9 @@ mcp:
 secureConnection:
   # -- Enable / Disable the whole deployment
   enabled: false
+  identityRouter:
+    # -- Whether the Secure Connection Service gets its token from identity-service, through the API gateway, instead of from Zitadel. Turn it on with any `identity.oidc.provider` other than `zitadel`.
+    enabled: false
   # -- Registry URL for images. The combination of registry, image, and tag will be used to pull the image.
   registry: "istaridigital.jfrog.io/customer-docker"
   # -- Image name. The combination of registry, image, and tag will be used to pull the image.
@@ -727,7 +729,7 @@ identity:
   # provider-specific configuration at startup, including configuration supplied through Secrets.
   # @default -- (see fields below)
   oidc:
-    # -- Upstream IdP provider: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider.
+    # -- Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider.
     provider: ""
     # -- Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup.
     issuer: ""
@@ -906,6 +908,31 @@ identity:
     extraEnvSecrets: []
     # -- Resource requests/limits for the migration Job.
     resources: {}
+  # -- A NetworkPolicy that admits traffic to identity-service only from pods labelled as this release's, and `extraIngress`.
+  # Turn it on when `ISTARI_DIGITAL_IDENTITY_SERVICE_TRUSTED_PROXIES` in `identity.env` includes the pod network. Requires a CNI that
+  # enforces NetworkPolicy.
+  # @default -- (see fields below)
+  networkPolicy:
+    # -- Create the NetworkPolicy.
+    enabled: false
+    # -- Extra ingress rules, appended verbatim, such as your metrics scraper and any ingress controller in front of identity-service.
+    extraIngress: []
+  # -- Local accounts, used only with `identity.oidc.provider: local`.
+  # @default -- (see fields below)
+  localAccounts:
+    # -- The first platform admin, created as a local account on a new install. See
+    # [Installing with no identity provider](#installing-with-no-identity-provider).
+    # @default -- (see fields below)
+    firstAdmin:
+      # -- Email of the first platform admin. Under `local`, a hook creates this person when no active platform admin exists.
+      email: ""
+      # -- An existing Secret in the release's namespace holding the first admin's password. Required with `email`.
+      # @default -- (see fields below)
+      passwordSecret:
+        # -- Name of the Secret.
+        name: ""
+        # -- Key in the Secret.
+        key: password
   # Ingress -- optional Kubernetes Ingress for this service.
   ingress:
     # -- Create a Kubernetes Ingress for this service. The cluster must have an Ingress controller (nginx, ALB / EKS Auto Mode, GCE, Traefik, etc.) that watches the chosen IngressClass.
@@ -1184,6 +1211,9 @@ apiGateway:
   tag: "2.11.9"
   # -- Image pull policy
   imagePullPolicy: "IfNotPresent"
+  # -- IP addresses or CIDR ranges of the proxies in front of the API gateway, such as the ingress controller and load
+  # balancer, whose `X-Forwarded-For` it keeps. See [Installing with no identity provider](#installing-with-no-identity-provider).
+  trustedProxies: []
   # -- Extra ConfigMaps whose entries become environment variables in the proxy container (listed in `envFrom` after any chart-injected defaults and before the user-specified Secrets, so those Secrets win on duplicate keys).
   extraEnvConfigMaps: []
   # -- Names of Kubernetes Secrets whose keys become environment variables in the proxy container. Not needed for a standard deployment. (Unlike the other services, the API Gateway has no separate `secretName` — this list is the only Secret mechanism.)
