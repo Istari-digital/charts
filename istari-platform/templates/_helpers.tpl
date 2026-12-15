@@ -300,3 +300,10 @@ ISTARI_DIGITAL_MCP_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "mcp.ful
 ISTARI_DIGITAL_SECURE_CONNECTION_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "secure-connection.fullname" .) | quote }}
 ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "api-gateway.fullname" .) | quote }}
 {{- end }}
+
+{{/*
+The sign-in provider set in identity.oidc.provider; empty when unset.
+*/}}
+{{- define "istari-platform.identityProvider" -}}
+{{- .Values.identity.oidc.provider -}}
+{{- end }}
