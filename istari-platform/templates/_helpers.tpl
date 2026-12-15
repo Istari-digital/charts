@@ -274,31 +274,51 @@ this always resolves; the guard below is retained only as defence.
 {{- end }}
 
 {{/*
-The mcp OIDC redirect URI (`https://<mcp host>/auth/callback`), where the host is
-`common.mcpFqdnOverride` or `mcp.<common.mainFqdn>`. `common.mainFqdn` is required, so the host
-always resolves; the guard below is retained only as defence.
+The scheme-less mcp host: `common.mcpFqdnOverride`, else `mcp.<common.mainFqdn>`. `common.mainFqdn`
+is required, so this always resolves; the guard below is retained only as defence.
 */}}
-{{- define "istari-platform.mcpRedirectUri" -}}
+{{- define "istari-platform.mcpHost" -}}
 {{- $mainFqdn := trim .Values.common.mainFqdn -}}
 {{- $mcpHost := trim .Values.common.mcpFqdnOverride -}}
 {{- if and (not $mcpHost) $mainFqdn -}}
-{{- $mcpHost = printf "mcp.%s" $mainFqdn -}}
+  {{- $mcpHost = printf "mcp.%s" $mainFqdn -}}
 {{- end -}}
-{{- if $mcpHost -}}
-{{- printf "https://%s/auth/callback" $mcpHost -}}
+{{- $mcpHost -}}
+{{- end }}
+
+{{/*
+The mcp OIDC redirect URI (`https://<mcp host>/auth/callback`).
+*/}}
+{{- define "istari-platform.mcpRedirectUri" -}}
+{{- with include "istari-platform.mcpHost" . -}}
+  {{- printf "https://%s/auth/callback" . -}}
 {{- end -}}
 {{- end }}
 
 {{/*
-In-cluster base URLs for the platform's backend services, emitted into each backend's ConfigMap.
-Always rendered in full, independent of which services a release enables.
+Backend service URLs for each backend's ConfigMap: in-cluster ones (deployed services only, as they
+outrank an external service's public URL), then public ones. The API URL is also identity's audience.
 */}}
-{{- define "istari-platform.internalServiceUrls" -}}
+{{- define "istari-platform.serviceUrls" -}}
+{{- if .Values.fileservice.enabled }}
 ISTARI_DIGITAL_REGISTRY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "fileservice.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.identity.enabled }}
 ISTARI_DIGITAL_IDENTITY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "identity.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.mcp.enabled }}
 ISTARI_DIGITAL_MCP_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "mcp.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.secureConnection.enabled }}
 ISTARI_DIGITAL_SECURE_CONNECTION_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "secure-connection.fullname" .) | quote }}
-ISTARI_DIGITAL_API_GATEWAY_SERVICE_INTERNAL_URL: {{ printf "http://%s" (include "api-gateway.fullname" .) | quote }}
+{{- end }}
+{{- if .Values.apiGateway.enabled }}
+ISTARI_DIGITAL_API_INTERNAL_URL: {{ printf "http://%s" (include "api-gateway.fullname" .) | quote }}
+ISTARI_DIGITAL_API_URL: {{ include "istari-platform.apiGatewayUrl" . | quote }}
+{{- end }}
+{{- if .Values.mcp.enabled }}
+ISTARI_DIGITAL_MCP_SERVICE_URL: {{ printf "https://%s" (include "istari-platform.mcpHost" .) | quote }}
+{{- end }}
 {{- end }}
 
 {{/*
