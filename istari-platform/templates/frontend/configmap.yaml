@@ -18,11 +18,13 @@ data:
   # Routes the browser's registry traffic through <base>/registry.
   # Independent of the identity flag: the gateway wins whenever it is configured.
   VITE_ISTARI_DIGITAL_API_URL: {{ $gatewayUrl | quote }}
+  {{- end }}
+  {{- if include "istari-platform.clientIdentityToggle" . }}
   # Rendered in BOTH polarities: the frontend reads this as a tri-state and falls back
   # to the deprecated VITE_IDENTITY_ROUTER_ENABLED only when this var is unset - so an
   # explicit "false" is the only way this chart can turn identity off where that legacy
-  # flag is set. Emitted only alongside the gateway URL because the frontend treats
-  # identity-enabled-without-a-gateway-URL as a fatal config-load error.
+  # flag is set. Without the gateway it renders only as true, so the frontend fails to
+  # load for want of a gateway URL rather than silently signing in elsewhere.
   VITE_ISTARI_DIGITAL_IDENTITY_SERVICE_ENABLED: {{ dig "clientIntegration" "enabled" false .Values.identity | quote }}
   {{- end }}
 {{- end }}

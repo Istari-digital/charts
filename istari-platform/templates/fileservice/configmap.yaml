@@ -33,7 +33,7 @@ data:
   FILE_SERVICE_EMBEDDING_INDEX_ENABLED: "true"
   FILE_SERVICE_SEMANTIC_SEARCH_ENABLED: "true"
   {{- end }}
-  {{- if .Values.apiGateway.enabled }}
+  {{- if include "istari-platform.clientIdentityToggle" . }}
   # The platform-wide identity toggle, rendered in BOTH polarities. The registry reads
   # it as a tri-state (settings.py): unset leaves the deprecated
   # FILE_SERVICE_FEATURE_FLAGS__IDENTITY_ROUTER_ENABLED authoritative, so an explicit
