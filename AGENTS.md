@@ -175,12 +175,29 @@ Do not retrofit them, and do not treat the pair as a defect when you meet it.
 
 When a values combination cannot produce a working release, `fail` during rendering with a
 message naming the offending keys and what to set instead, rather than installing and
-misbehaving later.
+misbehaving later. This covers what the chart's own templates consume; see "Where validation
+lives" for what identity-service checks instead.
 
 Do not guard image versions. The default image tags in `values.yaml` are the supported ones and
 customers run them, so a render-time check that a pinned `*.tag` is new enough for a feature,
 or a README note saying which tag a value needs, is noise. Bump the default tag in the same PR
 and leave it at that.
+
+### Where validation lives
+
+The consumer of a value validates it.
+
+1. The chart validates the values its templates consume to decide which Kubernetes objects to
+   render and how components are wired: required values such as `common.mainFqdn`, component
+   dependencies such as identity-service requiring the provisioner Job, which hook Job renders,
+   and Kubernetes API constraints such as label values.
+2. identity-service validates every setting it reads from its environment: presence, format,
+   allowed values, combinations, and defaults computed from other settings. The chart passes
+   these through unmodified and does not duplicate the checks.
+3. For Jobs, the chart decides whether a Job renders, its hook phase and ordering, and its
+   Secrets and RBAC. The Job's logic and input validation live in the command it runs.
+4. When both the chart and identity-service consume a value, identity-service owns its
+   validation, and the chart validates only what its templates need.
 
 ### Write the README for the people who run the chart
 
@@ -220,8 +237,9 @@ overridable with a scheme-less `*FqdnOverride`. Everything under `common` is sch
 derives the gateway URL from `common.mainFqdn`: the one sanctioned exception to the
 never-derive-one-value's-default-from-another rule, because the whole domain surface is meant to
 flow from `mainFqdn`. Put new domain/host config here, not in individual service sections — the
-hosts feed multiple services (the API host becomes every service's `ISTARI_DIGITAL_API_URL`; the
-mcp host feeds identity's redirect allowlist), so a service section is the misleading home.
+hosts feed multiple services (the API host becomes every service's `ISTARI_DIGITAL_API_URL`, and
+the mcp host their `ISTARI_DIGITAL_MCP_SERVICE_URL`, from which identity defaults its redirect
+allowlist), so a service section is the misleading home.
 
 ## Boundaries
 
