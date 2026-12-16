@@ -140,7 +140,7 @@ Before turning it on:
 
 - Run the provisioner, in this release (`provisioner.enabled`) or a separate one (`provisioner.external`); the chart fails to render otherwise. With `provisioner.external`, set `secureConnection.platformClient.enabled` in both releases.
 - Run the registry in identity-service v2 mode.
-- Keep `ISTARI_DIGITAL_IDENTITY_ROUTER_ENABLED` and `ISTARI_DIGITAL_IDENTITY_ROUTER_URL` set in the service's secret or `secureConnection.env`, as they are for an agent.
+- Set `secureConnection.identityRouter.enabled: true`, or keep `ISTARI_DIGITAL_IDENTITY_ROUTER_ENABLED` and `ISTARI_DIGITAL_IDENTITY_ROUTER_URL` in the service's secret, as for an agent.
 
 To switch an existing install:
 
