@@ -53,7 +53,7 @@ startup.
 neither ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER nor its deprecated synonym
 ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER with a non-empty value or a valueFrom (an empty entry
 leaves the chart's Zitadel fallback in place). identity-service then runs Zitadel, the default this
-chart is deprecating. A provider set only in a Secret is invisible here, so it counts as unset.
+chart is deprecating. A provider set only in a Secret or ConfigMap is invisible here, so it counts as unset.
 Takes the identity service values (.Values.identity).
 */}}
 {{- define "identity.providerUnset" -}}

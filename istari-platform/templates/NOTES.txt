@@ -36,12 +36,13 @@ If this upgrade changed provisioner.secretRotationIteration, restart the service
 {{- end }}
 {{- if and .Values.identity.enabled (include "identity.providerUnset" .Values.identity) }}
 
-WARNING: identity.oidc.provider is not set. Unless a Secret sets the provider, the identity service
-signs people in through Zitadel. Leaving it unset is deprecated. A future major release of this chart
-will treat an unset provider as local accounts on a new install, and will refuse to upgrade an install
-that leaves it unset. Before that release, set identity.oidc.provider in istari-values.yaml to the
-provider your identity service uses today: if a Secret sets the provider, use the same value; for
-another provider or local accounts, use that value. To keep signing in through Zitadel:
+WARNING: identity.oidc.provider is not set. Unless a Secret or ConfigMap sets the provider, the
+identity service signs people in through Zitadel. Leaving it unset is deprecated. A future major
+release of this chart will treat an unset provider as local accounts on a new install, and will
+refuse to upgrade an install that leaves it unset. Before that release, set identity.oidc.provider
+in istari-values.yaml to the provider your identity service uses today: if a Secret or ConfigMap
+sets the provider, use the same value; for another provider or local accounts, use that value. To
+keep signing in through Zitadel:
 
   identity:
     oidc:
