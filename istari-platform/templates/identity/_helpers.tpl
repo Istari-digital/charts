@@ -47,3 +47,23 @@ startup.
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+
+{{/*
+"true" when values name no sign-in provider: identity.oidc.provider is empty and identity.env sets
+neither ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER nor its deprecated synonym
+ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER with a non-empty value or a valueFrom (an empty entry
+leaves the chart's Zitadel fallback in place). identity-service then runs Zitadel, the default this
+chart is deprecating. A provider set only in a Secret or ConfigMap is invisible here, so it counts as unset.
+Takes the identity service values (.Values.identity).
+*/}}
+{{- define "identity.providerUnset" -}}
+{{- /* Last entry per name wins, as istari-platform.dedupeEnv renders it into the Deployment. */ -}}
+{{- $last := dict -}}
+{{- range .env }}{{- $_ := set $last (toString .name) . -}}{{- end }}
+{{- $named := false -}}
+{{- range $name := list "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" "ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER" }}
+{{- $e := index $last $name | default dict -}}
+{{- if or (toString ($e.value | default "")) $e.valueFrom }}{{- $named = true -}}{{- end }}
+{{- end }}
+{{- if not (or .oidc.provider $named) }}true{{- end }}
+{{- end }}

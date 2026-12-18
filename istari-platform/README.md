@@ -1,6 +1,6 @@
 # istari-platform
 
-![Version: 9.4.0](https://img.shields.io/badge/Version-9.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
+![Version: 9.4.1](https://img.shields.io/badge/Version-9.4.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 13.x.x](https://img.shields.io/badge/AppVersion-13.x.x-informational?style=flat-square)
 
 An umbrella helm chart used to install all Kubernetes components of the Istari Digital Platform's control plane.
 
@@ -44,6 +44,8 @@ The chart supplies the rest of what a default install needs:
 ### Customer identity providers
 
 Okta, Google, and Lastwall integrations are **Preview**, not generally available.
+
+Set `identity.oidc.provider` explicitly. Today an unset provider means Zitadel, unless a Secret or ConfigMap supplies one; leaving it unset is deprecated: a future major release will treat it as local accounts on a new install, and will refuse to upgrade an install that leaves it unset. Until it is set, in `identity.oidc.provider` or as `ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER` (or its deprecated synonym `ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER`) in `identity.env`, `helm install` and `helm upgrade` print a warning. Set it in `istari-values.yaml` to the provider your identity service uses today, copying the value from any Secret or ConfigMap that sets it, since the chart cannot read them.
 
 Select one upstream provider with `identity.oidc.provider`: `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall`, or `google`. To use local accounts instead, set it to `local` (see [Installing with no identity provider](#installing-with-no-identity-provider)). Configure its issuer, client ID, authentication method, and scopes through `identity.oidc` or your existing environment configuration. Empty OIDC values add no chart override, preserving configuration supplied through Secrets and the service's own defaults. Keep client secrets and private keys in `identity.secretName` or `identity.extraEnvSecrets`. Identity Service validates provider-specific requirements at startup.
 
@@ -125,7 +127,7 @@ To replace the credentials the provisioner generates, set `provisioner.secretRot
 
 ```bash
 RELEASE=istari
-CHART=istari-platform-9.4.0.tgz
+CHART=istari-platform-9.4.1.tgz
 helm upgrade --wait --wait-for-jobs -f istari-values.yaml $RELEASE $CHART
 kubectl rollout restart deployment -l app.kubernetes.io/name=istari-platform,app.kubernetes.io/instance=$RELEASE
 ```
@@ -480,7 +482,7 @@ Behind an ingress controller or load balancer, set `apiGateway.trustedProxies` t
 | identity.oidc.clientId | string | `""` | Client ID registered for identity at the upstream IdP. |
 | identity.oidc.defaultTenantId | string | `""` | For `entra`, `okta`, `pingfederate`, `lastwall`, and `google`: not used; each person takes their tenant from their own membership. Otherwise OPTIONAL, and NOT needed for a migration: migrated users carry their tenant on their imported principal, so tenancy resolves without this. It only stamps a fallback grouping for NET-NEW users at a grouping-less IdP (a Keycloak realm) with no principal yet, and only makes sense for a single-tenant deployment (one realm cannot default to the right one of several imported tenants). Set it to the provider tenant id the deployment's tenant mapping is keyed on. |
 | identity.oidc.issuer | string | `""` | Upstream IdP issuer URL, no trailing slash. OIDC discovery resolves at this issuer at startup. |
-| identity.oidc.provider | string | `""` | Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider. |
+| identity.oidc.provider | string | `""` | Sign-in provider: `local` for local accounts with no identity provider, or `zitadel`, `keycloak`, `entra`, `okta`, `pingfederate`, `lastwall` or `google`. Select one provider per deployment. Okta, Google, and Lastwall are Preview integrations. Empty means `zitadel`, unless your Secrets or `identity.env` set the provider. Leaving it empty is deprecated: a future major release will treat empty as `local` on a new install and will refuse to upgrade an install that leaves it empty, so set it explicitly, here rather than only in a Secret. |
 | identity.oidc.scopes | string | `""` | Space-separated OIDC scopes to request. Empty adds no chart override; Secrets or Identity Service determine the scopes. Use the scopes required by your provider configuration. |
 | identity.podAnnotations | object | `{}` | Additional annotations to add to pods |
 | identity.podLabels | object | `{}` | Additional labels to add to pods |
