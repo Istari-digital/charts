@@ -34,3 +34,17 @@ If this upgrade changed provisioner.secretRotationIteration, restart the service
 
   kubectl rollout restart deployment -l app.kubernetes.io/name={{ include "istari-platform.name" . | trimAll "\"" }},app.kubernetes.io/instance={{ .Release.Name }}
 {{- end }}
+{{- if and .Values.identity.enabled (include "identity.providerUnset" .Values.identity) }}
+
+WARNING: identity.oidc.provider is not set, so the identity service signs people in through Zitadel.
+Leaving it unset is deprecated. A future major release of this chart will treat an unset provider as
+local accounts on a new install, and will refuse to upgrade an install that leaves it unset. To keep
+signing in through Zitadel, set it in istari-values.yaml before that release:
+
+  identity:
+    oidc:
+      provider: zitadel
+
+If your identity service uses another provider or local accounts, set that value instead. If you
+set the provider in a Secret, set identity.oidc.provider to the same value as well.
+{{- end }}

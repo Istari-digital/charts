@@ -47,3 +47,16 @@ startup.
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+
+{{/*
+"true" when values name no sign-in provider: identity.oidc.provider is empty and identity.env sets
+neither ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER nor its deprecated synonym
+ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER. identity-service then runs Zitadel, the default this
+chart is deprecating. A provider set only in a Secret is invisible here, so it counts as unset.
+Takes the identity service values (.Values.identity).
+*/}}
+{{- define "identity.providerUnset" -}}
+{{- $named := false -}}
+{{- range .env }}{{- if has (toString .name) (list "ISTARI_DIGITAL_IDENTITY_SERVICE_SIGN_IN_PROVIDER" "ISTARI_DIGITAL_IDENTITY_SERVICE_IDP_PROVIDER") }}{{- $named = true -}}{{- end }}{{- end }}
+{{- if not (or .oidc.provider $named) }}true{{- end }}
+{{- end }}
